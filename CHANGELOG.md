@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Documentation
+
+- **Plan for Cauthon, an any-host sibling of wp-ops** (`docs/dev/cauthon-host-adapters.md`): one codebase, a third binary name, explicit host adapters (SSH, local, DDEV, managed hosts). Proposed only, gated on the ADR step 6 re-count.
+
 ## [5.49.1] - 2026-11-25
 
 ### Fixed
