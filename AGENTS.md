@@ -35,9 +35,8 @@
   - Group related changes by tool or feature
 - Update `CHANGELOG.md` for material changes:
   - Use Keep a Changelog format
-  - Add new versioned section at top with date (e.g., `## [2.6.0] - 2026-05-05`)
+  - Keep `## [Unreleased]` at the very top — it stays in place (possibly empty) right after a release; add the new versioned section directly below it with the date (e.g., `## [2.6.0] - 2026-05-05`), and put ongoing changes under `[Unreleased]`. The binary reads its version from the first `## [X.Y.Z]` heading (go/cmd/version.go), so `[Unreleased]` must never match that pattern
   - Bump SemVer: `X.Y.0` for features (new functionality), `X.Y.Z` for fixes (bug fixes)
-  - Include `[Unreleased]` section below versioned section for ongoing changes
 - Push branch to origin: `git push origin add/feature-name`
 - Create Pull Request using the helper script:
   - `bash scripts/git/create-pr.sh --ai=vibe` (interactive — prompts for branch, title, and AI choice)
