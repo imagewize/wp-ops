@@ -43,6 +43,7 @@ REMOTE_PATH="wp-content/uploads"
 DEST=""
 MAX_DEPTH=10
 MAX_FILES=10000
+CAP_WARNED=0
 COUNT=0
 
 while [ $# -gt 0 ]; do
@@ -99,7 +100,10 @@ walk() {
         ;;
       -*)
         if [ "$COUNT" -ge "$MAX_FILES" ]; then
-          echo "ftp-files-pull: --max-files $MAX_FILES reached, stopping" >&2
+          if [ "$CAP_WARNED" -eq 0 ]; then
+            echo "ftp-files-pull: --max-files $MAX_FILES reached, stopping" >&2
+            CAP_WARNED=1
+          fi
           return 0
         fi
         COUNT=$((COUNT + 1))
