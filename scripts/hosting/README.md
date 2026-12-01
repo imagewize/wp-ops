@@ -50,6 +50,12 @@ wp-ops ftp-files-pull --host "$FTP_HOST" --user "$FTP_USER" --dest ~/backups/exa
   skips cleanup deliberately, e.g. to inspect the dump on the server).
 - The dump is world-readable on the server during the short window between
   trigger and cleanup. Use `--dest` on an encrypted disk for client data.
+  The payload deletes itself after its first authorised request; if the FTP
+  delete of the `.sql.gz` fails, the wrapper warns and exits non-zero — delete
+  the file by hand straight away.
+- The payload targets classic WordPress: `wp-config.php` must use literal
+  `define()` values (Bedrock `env()` configs return 500), and the PDO fallback
+  cannot use a socket-form `DB_HOST` (`localhost:/path`).
 - FTP hosts throttle; big `ftp-files-pull` runs belong in the background
   (`--max-depth` / `--max-files` cap the walk).
 

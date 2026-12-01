@@ -47,6 +47,7 @@ DEST="database_backup"
 NAME=""
 TOKEN=""
 KEEP_REMOTE=0
+CLEANUP_FAILED=0
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -82,6 +83,9 @@ done
 [ -f "$PAYLOAD_SRC" ] || { echo "ftp-db-backup: payload $PAYLOAD_SRC missing" >&2; exit 1; }
 
 [ -n "$TOKEN" ] || TOKEN=$(openssl rand -hex 16)
+case "$TOKEN" in
+  *[!A-Za-z0-9]*) echo "ftp-db-backup: --token may only contain letters and digits" >&2; exit 1 ;;
+esac
 [ -n "$NAME" ]  || NAME=$(echo "${URL#*://}" | cut -d/ -f1 | tr '.-' '__' | tr -cd 'a-zA-Z0-9_' )
 
 FTP_ARGS=(--host "$HOST" --user "$USER_NAME" --root "$ROOT")
@@ -95,14 +99,27 @@ LOCAL_SQL="$DEST/$NAME.sql.gz"
 
 cleanup_remote() {
   if [ "$KEEP_REMOTE" -eq 1 ]; then return 0; fi
-  "$FTP" "${FTP_ARGS[@]}" \
-    --quote "DELE $ROOT/$REMOTE_PHP" \
+  # The payload deletes itself after a successful run, so its DELE is
+  # best-effort (the "*" prefix tells curl to carry on past a 550). The dump
+  # DELE is not: if it fails the dump is still on the server, so say so loudly.
+  if ! "$FTP" "${FTP_ARGS[@]}" \
     --quote "DELE $ROOT/$REMOTE_SQL" \
-    "ftp://$HOST/$ROOT/" >/dev/null 2>&1 || true
+    --quote "*DELE $ROOT/$REMOTE_PHP" \
+    "ftp://$HOST/$ROOT/" >/dev/null 2>&1; then
+    echo "ftp-db-backup: WARNING: remote cleanup failed. Delete $ROOT/$REMOTE_SQL and $ROOT/$REMOTE_PHP over FTP now." >&2
+    CLEANUP_FAILED=1
+  fi
 }
 # Runs on every exit path (curl/FTP failure under set -e, bad response, success),
 # so a dump is never left in the docroot. cleanup_remote is idempotent.
-trap 'rm -f "$LOCAL_PAYLOAD"; cleanup_remote' EXIT
+on_exit() {
+  local rc=$?
+  rm -f "$LOCAL_PAYLOAD"
+  cleanup_remote
+  if [ "$CLEANUP_FAILED" -eq 1 ] && [ "$rc" -eq 0 ]; then rc=1; fi
+  exit "$rc"
+}
+trap on_exit EXIT
 
 # 1. stage the payload with the token injected, under a random name
 sed "s/__TOKEN__/$TOKEN/" "$PAYLOAD_SRC" > "$LOCAL_PAYLOAD"
@@ -116,6 +133,10 @@ case "$RESP" in
 esac
 
 # 3. download the dump, then remove both remote files
-"$FTP" "${FTP_ARGS[@]}" -o "$LOCAL_SQL" "$REMOTE_SQL"
+if ! "$FTP" "${FTP_ARGS[@]}" -o "$LOCAL_SQL" "$REMOTE_SQL"; then
+  rm -f "$LOCAL_SQL" # never leave a truncated dump that looks like a backup
+  echo "ftp-db-backup: download failed" >&2
+  exit 1
+fi
 
 echo "saved: $LOCAL_SQL ($(du -h "$LOCAL_SQL" | cut -f1))"

@@ -9,7 +9,8 @@
  * the database (mysqldump via shell when the host allows it, PDO otherwise),
  * gzips the result, and writes it next to itself as <self>.sql.gz. It answers
  * only to ?token=<the token injected at upload time> and refuses anything
- * else with 403. Delete it manually if a backup run is interrupted.
+ * else with 403, and deletes itself after the first authorised request.
+ * Delete it manually if a backup run is interrupted before that.
  *
  * Security notes: the token is injected by sed at upload time (placeholder
  * __TOKEN__ below); the file name is random; the dump is world-readable on the
@@ -202,6 +203,10 @@ if (isset($_SERVER['SCRIPT_FILENAME']) && realpath($_SERVER['SCRIPT_FILENAME']) 
         http_response_code(403);
         exit('forbidden');
     }
+
+    // Single use: remove this payload once the request ends, whatever the
+    // outcome, so a failed FTP cleanup cannot leave a live endpoint behind.
+    register_shutdown_function(function () { @unlink(__FILE__); });
 
     $db = wp_ops_read_wp_config(__DIR__ . '/wp-config.php');
     if ($db === null) {
