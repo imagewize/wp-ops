@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Kinsta test checklist** (`docs/dev/kinsta-test-checklist.md`): a short list of commands a Kinsta user can run and paste back, so a Kinsta preset can be verified without wp-ops owning a Kinsta account.
+- **`docs/cli/any-host.md`** has a section on using an `~/.ssh/config` alias for a custom port or key (Kinsta, Cloudways).
+
+### Changed
+
+- **MCP registry: `sshHost` must be a single destination.** A value with spaces or a leading `-` (such as `web@host -p 2222`) is now refused with a message pointing to an ssh config alias, instead of failing later as an ssh error.
+- **`monitor`** says plainly when the host has no Trellis per-site access log, instead of passing on the script's bare "Log file not found".
+
 ### Fixed
 
 - **`ftp-db-backup` no longer fails silently when remote cleanup fails.** The payload `ftp-db-dump.php` now deletes itself after its first authorised request, so a failed FTP DELE cannot leave a live dump endpoint. If the `.sql.gz` cannot be deleted, the wrapper prints a warning naming both remote paths and exits non-zero. `--token` is limited to letters and digits (it is injected with `sed`), and a failed download removes the partial local `.sql.gz`. `scripts/hosting/README.md` notes the payload's limits: literal `define()` values only, and no socket-form `DB_HOST` in the PDO fallback.
