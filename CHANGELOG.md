@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [5.50.0] - 2026-12-01
 
 ### Added
 
@@ -15,6 +15,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **New guide: "Not on Trellis? Working on any WordPress host"** (`docs/cli/any-host.md`), linked from the README's Not-on-Trellis block and `docs/cli/usage.md`. Documents the three access tiers (SSH + WP-CLI incl. managed-host gateways, local, FTP-only), the `--host`/`--site-path`/`--wp-bin`/`--php-bin` flags on `wp-db-backup`, `malware-scan` and `admin-user-create`, which `@platform wordpress` and `@platform any` commands run where, and the planned FTP-only tooling (generic FTP wrapper, uploads scan, plugin-version probe, PHP db dump) ported from the webreus.nl client pattern.
 - **Plan for Cauthon, an any-host sibling of wp-ops** (`docs/dev/cauthon-host-adapters.md`): one codebase, a third binary name, explicit host adapters (SSH, local, DDEV, managed hosts). Proposed only, gated on the ADR step 6 re-count.
+
+## [Unreleased]
 
 ## [5.49.1] - 2026-11-25
 
