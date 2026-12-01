@@ -65,6 +65,29 @@ tier including FTP-only hosts:
 `wp-ops list --platform wordpress` and `wp-ops list --platform any` are the
 live source of truth — this table only names the headlines.
 
+## Custom port or key: use an ssh config alias
+
+The MCP registry's `sshHost` is one ssh destination, not a command line, so
+`web@host -p 2222` is refused. Put the port, key and any jump host in
+`~/.ssh/config` and use the alias, for Kinsta-style non-standard ports and for
+Cloudways:
+
+```
+Host kinsta-prod
+  HostName 203.0.113.10
+  Port 12345
+  User mysite
+  IdentityFile ~/.ssh/id_ed25519
+```
+
+```json
+"production": { "sshHost": "kinsta-prod", "remotePath": "/www/mysite_123/public", "url": "https://example.com" }
+```
+
+The CLI commands take the same alias in `--host`. `wp-ops monitor` reads the
+Trellis per-site log, so on a host that keeps its logs elsewhere it stops with a
+message saying so.
+
 ## Backups and files in limited environments
 
 - **SSH tier:** `wp-db-backup --host … --site-path …` exports the remote database

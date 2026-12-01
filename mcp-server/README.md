@@ -199,8 +199,9 @@ npm run build
 `config/sites.json` maps site → environment → where to find it:
 
 - `localPath` — absolute path to a local WordPress install (used for `development`)
-- `sshHost` + `remotePath` — an SSH host (an alias from `~/.ssh/config`, or anything
-  `trellis` already uses) and the WordPress root on that host (`staging`/`production`)
+- `sshHost` + `remotePath` — an SSH host (`user@host` or an alias from `~/.ssh/config`)
+  and the WordPress root on that host (`staging`/`production`). A single destination
+  only: no spaces or options, so a custom port or key goes in `~/.ssh/config`
 
 `config/sites.json` is gitignored since it encodes your local paths/hosts. Set
 `WP_OPS_SITES_CONFIG=/path/to/sites.json` to point at a different location.

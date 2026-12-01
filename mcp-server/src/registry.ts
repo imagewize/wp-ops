@@ -6,13 +6,25 @@ import { z } from "zod";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DEFAULT_CONFIG_PATH = path.resolve(__dirname, "../config/sites.json");
 
+export const SSH_HOST_PATTERN = /^[^\s-]\S*$/;
+export const SSH_HOST_MESSAGE =
+  "sshHost must be a single user@host or an ~/.ssh/config alias, with no spaces or options. " +
+  "Put a custom port or key in ~/.ssh/config (Host / HostName / Port / IdentityFile) and use the alias.";
+
 // Every entry must resolve to exactly one way of reaching the site: a Trellis dev VM
 // (trellisDir+vmWorkdir), a remote host (sshHost+remotePath), a local path, or a URL.
 // Mirrors the fallback order in tools/wpCli.ts's runWpCli.
 const envEntrySchema = z
   .object({
     localPath: z.string().min(1).optional(),
-    sshHost: z.string().min(1).optional(),
+    // One ssh destination, passed to ssh/rsync as a single argument. Port, key and
+    // ProxyJump belong in an ~/.ssh/config alias (Host kinsta-prod / Port 12345 /
+    // IdentityFile ...), so a value with spaces or a leading "-" is refused here
+    // instead of failing later as a confusing ssh error.
+    sshHost: z
+      .string()
+      .regex(SSH_HOST_PATTERN, SSH_HOST_MESSAGE)
+      .optional(),
     remotePath: z.string().min(1).optional(),
     url: z.string().url().optional(),
     // Trellis VM (local development): run commands inside the dev VM via
