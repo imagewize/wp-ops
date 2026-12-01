@@ -82,7 +82,7 @@ done
 [ -f "$PAYLOAD_SRC" ] || { echo "ftp-db-backup: payload $PAYLOAD_SRC missing" >&2; exit 1; }
 
 [ -n "$TOKEN" ] || TOKEN=$(openssl rand -hex 16)
-[ -n "$NAME" ]  || NAME=$(echo "${URL#*://}" | cut -d/ -f1 | tr '.emonsub-' '______' | tr -cd 'a-zA-Z0-9_' )
+[ -n "$NAME" ]  || NAME=$(echo "${URL#*://}" | cut -d/ -f1 | tr '.-' '__' | tr -cd 'a-zA-Z0-9_' )
 
 FTP_ARGS=(--host "$HOST" --user "$USER_NAME" --root "$ROOT")
 [ -n "$SITE" ] && FTP_ARGS+=(--site "$SITE")
@@ -100,7 +100,9 @@ cleanup_remote() {
     --quote "DELE $ROOT/$REMOTE_SQL" \
     "ftp://$HOST/$ROOT/" >/dev/null 2>&1 || true
 }
-trap 'rm -f "$LOCAL_PAYLOAD"' EXIT
+# Runs on every exit path (curl/FTP failure under set -e, bad response, success),
+# so a dump is never left in the docroot. cleanup_remote is idempotent.
+trap 'rm -f "$LOCAL_PAYLOAD"; cleanup_remote' EXIT
 
 # 1. stage the payload with the token injected, under a random name
 sed "s/__TOKEN__/$TOKEN/" "$PAYLOAD_SRC" > "$LOCAL_PAYLOAD"
@@ -110,11 +112,10 @@ sed "s/__TOKEN__/$TOKEN/" "$PAYLOAD_SRC" > "$LOCAL_PAYLOAD"
 RESP=$(curl -fsS --max-time 300 "$URL/$REMOTE_PHP?token=$TOKEN")
 case "$RESP" in
   OK\ *) echo "$RESP" ;;
-  *) echo "ftp-db-backup: unexpected payload response: $RESP" >&2; cleanup_remote; exit 1 ;;
+  *) echo "ftp-db-backup: unexpected payload response: $RESP" >&2; exit 1 ;;
 esac
 
 # 3. download the dump, then remove both remote files
 "$FTP" "${FTP_ARGS[@]}" -o "$LOCAL_SQL" "$REMOTE_SQL"
-cleanup_remote
 
 echo "saved: $LOCAL_SQL ($(du -h "$LOCAL_SQL" | cut -f1))"

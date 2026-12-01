@@ -103,10 +103,10 @@ walk() {
           return 0
         fi
         COUNT=$((COUNT + 1))
-        printf '%s\t%s\n' "$path$name" "$DEST/$REMOTE_PATH/$path$name"
+        printf '%s\t%s\n' "$path$name" "$DEST/${path#"$REMOTE_PATH"/}$name"
         ;;
     esac
-  done < <("$FTP" "${FTP_ARGS[@]}" -s "$ROOT/$path")
+  done < <("$FTP" "${FTP_ARGS[@]}" -s "$path")
 }
 
 TSV=/tmp/ftp-files-pull.$$.tsv
@@ -116,7 +116,7 @@ walk "$REMOTE_PATH/" 0 > "$TSV"
 while IFS=$'\t' read -r remote localfile; do
   [ -n "$remote" ] || continue
   mkdir -p "$(dirname "$localfile")"
-  "$FTP" "${FTP_ARGS[@]}" -o "$localfile" "$ROOT/$remote"
+  "$FTP" "${FTP_ARGS[@]}" -o "$localfile" "$remote"
 done < "$TSV"
 
 echo "pulled $COUNT file(s) from $REMOTE_PATH/ into $DEST/"

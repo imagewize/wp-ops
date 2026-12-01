@@ -80,7 +80,7 @@ FTP_ARGS=(--host "$HOST" --user "$USER_NAME" --root "$ROOT")
 
 ftp_head() {
   # $1 = path under the docroot; echoes the file content (small files only)
-  "$FTP" "${FTP_ARGS[@]}" "$ROOT/$1" 2>/dev/null || true
+  "$FTP" "${FTP_ARGS[@]}" "$1" 2>/dev/null || true
 }
 
 prod_version_of() {
