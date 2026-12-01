@@ -423,6 +423,414 @@
   },
   {
     "category": "scripts",
+    "key": "scripts/hosting/ftp-db-backup",
+    "description": "Back up a remote WordPress database over FTP + one HTTPS trigger (no SSH/WP-CLI needed): uploads a token-gated PHP dump payload, downloads the .sql.gz, deletes the remote files",
+    "script_path": "scripts/hosting/ftp-db-backup.sh",
+    "runs_on": "local",
+    "runs": "local",
+    "requires": [
+      "curl",
+      "python3",
+      "openssl"
+    ],
+    "flags": [
+      {
+        "name": "--url",
+        "required_raw": "required",
+        "required": true,
+        "default": "https://example.com",
+        "description": "Site URL whose docroot is the FTP root",
+        "raw": "--url     required  {https://example.com}  Site URL whose docroot is the FTP root"
+      },
+      {
+        "name": "--host",
+        "required_raw": "optional",
+        "required": false,
+        "default": "s243.webhostingserver.nl",
+        "description": "FTP host (default: $FTP_HOST)",
+        "raw": "--host    optional  {s243.webhostingserver.nl}  FTP host (default: $FTP_HOST)"
+      },
+      {
+        "name": "--user",
+        "required_raw": "optional",
+        "required": false,
+        "default": "jasper@example.com",
+        "description": "FTP user (default: $FTP_USER)",
+        "raw": "--user    optional  {jasper@example.com}  FTP user (default: $FTP_USER)"
+      },
+      {
+        "name": "--root",
+        "required_raw": "optional",
+        "required": false,
+        "default": "public_html",
+        "description": "Remote docroot (default: $FTP_ROOT or public_html)",
+        "raw": "--root    optional  {public_html}  Remote docroot (default: $FTP_ROOT or public_html)"
+      },
+      {
+        "name": "--site",
+        "required_raw": "optional",
+        "required": false,
+        "default": "example-oneworld",
+        "description": "FileZilla Site Manager entry for the FTP password",
+        "raw": "--site    optional  {example-oneworld}  FileZilla Site Manager entry for the FTP password"
+      },
+      {
+        "name": "--dest",
+        "required_raw": "optional",
+        "required": false,
+        "default": "database_backup",
+        "description": "Local destination directory",
+        "raw": "--dest    optional  {database_backup}  Local destination directory"
+      },
+      {
+        "name": "--name",
+        "required_raw": "optional",
+        "required": false,
+        "default": "example_com",
+        "description": "Backup basename (default: derived from the URL host)",
+        "raw": "--name    optional  {example_com}  Backup basename (default: derived from the URL host)"
+      },
+      {
+        "name": "--token",
+        "required_raw": "optional",
+        "required": false,
+        "default": "random hex",
+        "description": "One-time token for the payload (default: generated)",
+        "raw": "--token   optional  {random hex}  One-time token for the payload (default: generated)"
+      },
+      {
+        "name": "--keep-remote",
+        "required_raw": "optional",
+        "required": false,
+        "default": "false",
+        "description": "Do not delete the remote payload/dump after download",
+        "raw": "--keep-remote  optional  {false}  Do not delete the remote payload/dump after download"
+      }
+    ],
+    "examples": [
+      "wp-ops ftp-db-backup --url https://example.com --host s243.example.nl --user jasper@example.com",
+      "wp-ops ftp-db-backup --url https://example.com --host s243.example.nl --user jasper@example.com --dest ~/backups --name example_com"
+    ],
+    "manifest_category": "hosting",
+    "platform": "any",
+    "mutates": true,
+    "display_category": "hosting",
+    "annotated": true
+  },
+  {
+    "category": "scripts",
+    "key": "scripts/hosting/ftp-files-pull",
+    "description": "Pull a remote directory tree (default wp-content/uploads) from a WordPress host over FTP into a local directory, preserving structure — the files backup for hosts without SSH",
+    "script_path": "scripts/hosting/ftp-files-pull.sh",
+    "runs_on": "local",
+    "runs": "local",
+    "requires": [
+      "curl",
+      "python3"
+    ],
+    "flags": [
+      {
+        "name": "--host",
+        "required_raw": "optional",
+        "required": false,
+        "default": "s243.webhostingserver.nl",
+        "description": "FTP host (default: $FTP_HOST)",
+        "raw": "--host        optional  {s243.webhostingserver.nl}  FTP host (default: $FTP_HOST)"
+      },
+      {
+        "name": "--user",
+        "required_raw": "optional",
+        "required": false,
+        "default": "jasper@example.com",
+        "description": "FTP user (default: $FTP_USER)",
+        "raw": "--user        optional  {jasper@example.com}  FTP user (default: $FTP_USER)"
+      },
+      {
+        "name": "--root",
+        "required_raw": "optional",
+        "required": false,
+        "default": "public_html",
+        "description": "Remote docroot (default: $FTP_ROOT or public_html)",
+        "raw": "--root        optional  {public_html}  Remote docroot (default: $FTP_ROOT or public_html)"
+      },
+      {
+        "name": "--site",
+        "required_raw": "optional",
+        "required": false,
+        "default": "example-oneworld",
+        "description": "FileZilla Site Manager entry for the FTP password",
+        "raw": "--site        optional  {example-oneworld}  FileZilla Site Manager entry for the FTP password"
+      },
+      {
+        "name": "--remote-path",
+        "required_raw": "optional",
+        "required": false,
+        "default": "wp-content/uploads",
+        "description": "Directory under the docroot to pull",
+        "raw": "--remote-path optional  {wp-content/uploads}  Directory under the docroot to pull"
+      },
+      {
+        "name": "--dest",
+        "required_raw": "optional",
+        "required": false,
+        "default": "uploads-backup",
+        "description": "Local destination directory",
+        "raw": "--dest        optional  {uploads-backup}  Local destination directory"
+      },
+      {
+        "name": "--max-depth",
+        "required_raw": "optional",
+        "required": false,
+        "default": "10",
+        "description": "Recursion depth",
+        "raw": "--max-depth   optional  {10}  Recursion depth"
+      },
+      {
+        "name": "--max-files",
+        "required_raw": "optional",
+        "required": false,
+        "default": "10000",
+        "description": "Safety cap on files downloaded in one run",
+        "raw": "--max-files   optional  {10000}  Safety cap on files downloaded in one run"
+      }
+    ],
+    "examples": [
+      "wp-ops ftp-files-pull --host s243.example.nl --user jasper@example.com --dest ~/backups/example-uploads",
+      "wp-ops ftp-files-pull --host s243.example.nl --user jasper@example.com --remote-path wp-content --max-depth 4"
+    ],
+    "manifest_category": "hosting",
+    "platform": "any",
+    "mutates": false,
+    "display_category": "hosting",
+    "annotated": true
+  },
+  {
+    "category": "scripts",
+    "key": "scripts/hosting/ftp-scan",
+    "description": "Recursively list suspect files (PHP-ish extensions, dotfiles) under a remote path over FTP — the uploads-dir malware check for hosts without SSH",
+    "script_path": "scripts/hosting/ftp-scan.py",
+    "runs_on": "local",
+    "runs": "local",
+    "requires": [
+      "python3",
+      "curl"
+    ],
+    "args": [
+      {
+        "name": "remote-path",
+        "required_raw": "optional",
+        "required": false,
+        "default": "wp-content/uploads/",
+        "description": "Path under the docroot to scan",
+        "raw": "remote-path  optional  {wp-content/uploads/}  Path under the docroot to scan"
+      },
+      {
+        "name": "depth",
+        "required_raw": "optional",
+        "required": false,
+        "default": "3",
+        "description": "Recursion depth",
+        "raw": "depth        optional  {3}  Recursion depth"
+      }
+    ],
+    "flags": [
+      {
+        "name": "--host",
+        "required_raw": "optional",
+        "required": false,
+        "default": "s243.webhostingserver.nl",
+        "description": "FTP host (default: $FTP_HOST)",
+        "raw": "--host      optional  {s243.webhostingserver.nl}  FTP host (default: $FTP_HOST)"
+      },
+      {
+        "name": "--user",
+        "required_raw": "optional",
+        "required": false,
+        "default": "jasper@example.com",
+        "description": "FTP user (default: $FTP_USER)",
+        "raw": "--user      optional  {jasper@example.com}  FTP user (default: $FTP_USER)"
+      },
+      {
+        "name": "--root",
+        "required_raw": "optional",
+        "required": false,
+        "default": "public_html",
+        "description": "Remote docroot (default: $FTP_ROOT)",
+        "raw": "--root      optional  {public_html}  Remote docroot (default: $FTP_ROOT)"
+      },
+      {
+        "name": "--site",
+        "required_raw": "optional",
+        "required": false,
+        "default": "example-oneworld",
+        "description": "FileZilla Site Manager entry for the password",
+        "raw": "--site      optional  {example-oneworld}  FileZilla Site Manager entry for the password"
+      }
+    ],
+    "examples": [
+      "wp-ops ftp-scan --host s243.example.nl --user jasper@example.com wp-content/uploads/ 3"
+    ],
+    "manifest_category": "hosting",
+    "platform": "any",
+    "mutates": false,
+    "display_category": "hosting",
+    "annotated": true
+  },
+  {
+    "category": "scripts",
+    "key": "scripts/hosting/ftp",
+    "description": "FTP(S) access (list/download/upload/delete) to hosts without SSH, via curl with AUTH TLS; credentials from env or FileZilla Site Manager, never on the command line",
+    "script_path": "scripts/hosting/ftp.sh",
+    "runs_on": "local",
+    "runs": "local",
+    "requires": [
+      "curl",
+      "python3"
+    ],
+    "args": [
+      {
+        "name": "curl-args-and-url",
+        "required_raw": "required",
+        "required": true,
+        "default": "\"public_html/\" -o /tmp/listing",
+        "description": "Any curl options plus the ftp:// URL or a relative path",
+        "raw": "curl-args-and-url  required  {\"public_html/\" -o /tmp/listing}  Any curl options plus the ftp:// URL or a relative path"
+      }
+    ],
+    "flags": [
+      {
+        "name": "--host",
+        "required_raw": "optional",
+        "required": false,
+        "default": "s243.webhostingserver.nl",
+        "description": "FTP host (default: $FTP_HOST)",
+        "raw": "--host      optional  {s243.webhostingserver.nl}  FTP host (default: $FTP_HOST)"
+      },
+      {
+        "name": "--user",
+        "required_raw": "optional",
+        "required": false,
+        "default": "jasper@example.com",
+        "description": "FTP user (default: $FTP_USER)",
+        "raw": "--user      optional  {jasper@example.com}  FTP user (default: $FTP_USER)"
+      },
+      {
+        "name": "--root",
+        "required_raw": "optional",
+        "required": false,
+        "default": "public_html",
+        "description": "Remote docroot used to expand relative paths (default: $FTP_ROOT)",
+        "raw": "--root      optional  {public_html}  Remote docroot used to expand relative paths (default: $FTP_ROOT)"
+      },
+      {
+        "name": "--site",
+        "required_raw": "optional",
+        "required": false,
+        "default": "example-oneworld",
+        "description": "FileZilla Site Manager entry to read the password from (default: the --host value or $FTP_SITE)",
+        "raw": "--site      optional  {example-oneworld}  FileZilla Site Manager entry to read the password from (default: the --host value or $FTP_SITE)"
+      },
+      {
+        "name": "--pass-env",
+        "required_raw": "optional",
+        "required": false,
+        "default": "FTP_PASSWORD",
+        "description": "Name of the env var holding the FTP password (default: FTP_PASSWORD)",
+        "raw": "--pass-env  optional  {FTP_PASSWORD}  Name of the env var holding the FTP password (default: FTP_PASSWORD)"
+      }
+    ],
+    "examples": [
+      "wp-ops ftp --host s243.example.nl --user jasper@example.com \"public_html/wp-content/plugins/\" ",
+      "wp-ops ftp --host s243.example.nl --user jasper@example.com -o /tmp/wp-config.php \"public_html/wp-config.php\""
+    ],
+    "manifest_category": "hosting",
+    "platform": "any",
+    "mutates": true,
+    "display_category": "hosting",
+    "annotated": true
+  },
+  {
+    "category": "scripts",
+    "key": "scripts/hosting/plugin-version-probe",
+    "description": "Compare local vs production (FTP-only) plugin/theme/core versions by reading plugin entry-file headers over FTP — the update check for hosts without SSH",
+    "script_path": "scripts/hosting/plugin-version-probe.sh",
+    "runs_on": "local",
+    "runs": "local",
+    "requires": [
+      "wp",
+      "curl",
+      "python3"
+    ],
+    "flags": [
+      {
+        "name": "--path",
+        "required_raw": "optional",
+        "required": false,
+        "default": ".",
+        "description": "Local WordPress directory to read with wp",
+        "raw": "--path        optional  {.}  Local WordPress directory to read with wp"
+      },
+      {
+        "name": "--host",
+        "required_raw": "optional",
+        "required": false,
+        "default": "s243.webhostingserver.nl",
+        "description": "FTP host of production (default: $FTP_HOST)",
+        "raw": "--host        optional  {s243.webhostingserver.nl}  FTP host of production (default: $FTP_HOST)"
+      },
+      {
+        "name": "--user",
+        "required_raw": "optional",
+        "required": false,
+        "default": "jasper@example.com",
+        "description": "FTP user (default: $FTP_USER)",
+        "raw": "--user        optional  {jasper@example.com}  FTP user (default: $FTP_USER)"
+      },
+      {
+        "name": "--root",
+        "required_raw": "optional",
+        "required": false,
+        "default": "public_html",
+        "description": "Production docroot (default: $FTP_ROOT)",
+        "raw": "--root        optional  {public_html}  Production docroot (default: $FTP_ROOT)"
+      },
+      {
+        "name": "--site",
+        "required_raw": "optional",
+        "required": false,
+        "default": "example-oneworld",
+        "description": "FileZilla Site Manager entry for the FTP password",
+        "raw": "--site        optional  {example-oneworld}  FileZilla Site Manager entry for the FTP password"
+      },
+      {
+        "name": "--skip-regex",
+        "required_raw": "optional",
+        "required": false,
+        "default": "^(mailhog-smtp)",
+        "description": "Local-only plugins to skip (extended regex)",
+        "raw": "--skip-regex  optional  {^(mailhog-smtp)}  Local-only plugins to skip (extended regex)"
+      },
+      {
+        "name": "--out",
+        "required_raw": "optional",
+        "required": false,
+        "default": "/tmp/probe.tsv",
+        "description": "Also write the TSV to this file",
+        "raw": "--out         optional  {/tmp/probe.tsv}  Also write the TSV to this file"
+      }
+    ],
+    "examples": [
+      "wp-ops plugin-version-probe --host s243.example.nl --user jasper@example.com --root public_html",
+      "wp-ops plugin-version-probe --path ~/code/example.test --host s243.example.nl --user jasper@example.com"
+    ],
+    "manifest_category": "hosting",
+    "platform": "wordpress",
+    "mutates": false,
+    "display_category": "hosting",
+    "annotated": true
+  },
+  {
+    "category": "scripts",
     "key": "scripts/images/svg-to-jpg",
     "description": "Export design SVGs to JPG with librsvg, at native size or forced dimensions",
     "script_path": "scripts/images/svg-to-jpg.sh",
