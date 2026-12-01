@@ -11,8 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- **Kinsta test checklist** (`docs/dev/kinsta-test-checklist.md`): a short list of commands a Kinsta user can run and paste back, so a Kinsta preset can be verified without wp-ops owning a Kinsta account.
-- **`docs/cli/any-host.md`** has a section on using an `~/.ssh/config` alias for a custom port or key (Kinsta, Cloudways).
+- **Kinsta test checklist** (`docs/dev/kinsta-test-checklist.md`): a short list of read-only commands a Kinsta user can run and paste back. Optional, for anyone who volunteers to test a managed host; wp-ops does not plan managed-host presets.
+- **`docs/cli/any-host.md`** has a section on using an `~/.ssh/config` alias for a custom port or key on a shared or managed host.
 
 ### Changed
 
