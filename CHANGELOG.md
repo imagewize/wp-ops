@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.51.0] - 2026-12-01
+
 ### Added
 
 - **Kinsta test checklist** (`docs/dev/kinsta-test-checklist.md`): a short list of commands a Kinsta user can run and paste back, so a Kinsta preset can be verified without wp-ops owning a Kinsta account.
