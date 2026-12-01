@@ -5,18 +5,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
 ## [5.50.0] - 2026-12-01
 
 ### Added
 
-- **`hosting` category: FTP-only support for shared hosts without SSH/WP-CLI** (`scripts/hosting/`, patterned on a webreus.nl client whose standard packages offer neither — only reseller packages do). Five new commands: `ftp` (curl FTP(S) wrapper with forced AUTH TLS; credentials from `FTP_PASSWORD` or FileZilla Site Manager via a throwaway netrc fd, never on the command line), `ftp-scan` (recursive suspect-file scan under a remote path, default `wp-content/uploads`), `plugin-version-probe` (local `wp` vs production plugin/theme/core versions read over FTP), `ftp-db-backup` (uploads the token-gated `ftp-db-dump.php` payload under a random name, triggers it once over HTTPS, downloads the `.sql.gz`, deletes both remote files), and `ftp-files-pull` (pulls a remote directory tree, default `wp-content/uploads`). All `@platform any` except `plugin-version-probe` (`wordpress`). The payload's dump builder and wp-config parser are covered by a dependency-free test at `tests/php/ftp-db-dump-test.php`, run by a new `php-tests` CI job; `tests/` is pinned outside the binary's `go:embed` list in `assets_test.go`. Catalog regenerated (`go generate ./...`), count-test expectations bumped 68→73 and 36→41.
+- **`hosting` category: FTP-only support for shared hosts without SSH/WP-CLI** (`scripts/hosting/`, patterned on a webreus.nl client whose standard packages offer neither — only reseller packages do). Five new commands: `ftp` (curl FTP(S) wrapper with forced AUTH TLS; credentials from `FTP_PASSWORD` or FileZilla Site Manager via a throwaway netrc fd, never on the command line), `ftp-scan` (recursive suspect-file scan under a remote path, default `wp-content/uploads`), `plugin-version-probe` (local `wp` vs production plugin/theme/core versions read over FTP), `ftp-db-backup` (uploads the token-gated `ftp-db-dump.php` payload under a random name, triggers it once over HTTPS, downloads the `.sql.gz`, deletes both remote files), and `ftp-files-pull` (pulls a remote directory tree, default `wp-content/uploads`). All `@platform any` except `plugin-version-probe` (`wordpress`). The payload's dump builder and wp-config parser are covered by a dependency-free test at `tests/php/ftp-db-dump-test.php`, run by a new `php-tests` CI job; `tests/` is pinned outside the binary's `go:embed` list in `assets_test.go`. Catalog regenerated (`go generate ./...`), count-test expectations bumped 68→73 and 36→41. The shell commands are covered offline by `tests/shell/hosting-test.sh` (stub `curl`/`wp` on PATH; asserts the URLs and FTP commands each command issues), run under macOS `/bin/bash` 3.2 in the `bash32-syntax` CI job.
+
+### Fixed
+
+- **`hosting` commands, caught in review before release:** `ftp-files-pull` and `plugin-version-probe` prefixed paths with the docroot that `ftp.sh` already adds (`ftp://host/public_html/public_html/...`), so the pull fetched nothing and the probe reported every plugin as absent. `ftp-files-pull` also nested downloads as `dest/<remote-path>/<remote-path>/...`; files now land directly under `--dest`. `ftp-db-backup` derived a mangled default `--name` (`tr` turned every `e m o n s u b` into `_`; `example.com` became `_xa_pl__c__`) and left the payload and dump in the remote docroot when the trigger or download failed; remote cleanup now runs from the EXIT trap.
 
 ### Documentation
 
 - **New guide: "Not on Trellis? Working on any WordPress host"** (`docs/cli/any-host.md`), linked from the README's Not-on-Trellis block and `docs/cli/usage.md`. Documents the three access tiers (SSH + WP-CLI incl. managed-host gateways, local, FTP-only), the `--host`/`--site-path`/`--wp-bin`/`--php-bin` flags on `wp-db-backup`, `malware-scan` and `admin-user-create`, which `@platform wordpress` and `@platform any` commands run where, and the planned FTP-only tooling (generic FTP wrapper, uploads scan, plugin-version probe, PHP db dump) ported from the webreus.nl client pattern.
 - **Plan for Cauthon, an any-host sibling of wp-ops** (`docs/dev/cauthon-host-adapters.md`): one codebase, a third binary name, explicit host adapters (SSH, local, DDEV, managed hosts). Proposed only, gated on the ADR step 6 re-count.
-
-## [Unreleased]
 
 ## [5.49.1] - 2026-11-25
 
