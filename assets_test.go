@@ -22,6 +22,9 @@ func TestEmbedExcludesBuildArtifacts(t *testing.T) {
 		// that record them (db-pull.tape, mp4-to-gif.sh). Development files
 		// for this repo, not something a user of the binary runs.
 		"assets/",
+		// Test suites (e.g. tests/php/) are development files too: they run
+		// in CI, never inside the shipped binary.
+		"tests/",
 	}
 
 	err := fs.WalkDir(FS, ".", func(path string, d fs.DirEntry, err error) error {
