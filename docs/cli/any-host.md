@@ -21,8 +21,8 @@ or `any` (no WordPress involved at all).
 | **FTP-only** | Shared hosts without SSH (no WP-CLI possible) — e.g. webreus.nl standard packages; only their reseller packages add SSH | FTP(S) credentials | `@platform any` commands plus the `hosting` category: `ftp`, `ftp-scan`, `ftp-db-backup`, `ftp-files-pull`, and `plugin-version-probe` (needs a local WP) |
 
 Managed-host specifics (gateway hostname, port, path layout) differ per account
-and per host — WP Engine's SSH gateway, Kinsta's non-standard port and Cloudways'
-full-server layout each need one verified preset. Until a preset is verified on a
+and per host — Cloudways' full-server layout and Kinsta's non-standard port are the
+two planned presets, each needing one verified account. Until a preset is verified on a
 real account, use the generic form below; nothing in this doc comes from host
 marketing pages alone.
 
@@ -106,8 +106,7 @@ tools refuse early with a clear message when the mode can't do what you asked.
 ## Related
 
 - [Using the wp-ops CLI](usage.md) — categories, platforms, `list --platform`
-- [Cauthon host adapters plan](../dev/cauthon-host-adapters.md) — the gated plan
-  for explicit host adapters (SSH, local, DDEV, managed-host presets) and a
-  possible second binary name
+- [Any-host adapters plan](../dev/any-host-adapters.md) — the gated plan
+  for explicit host adapters (SSH, local, DDEV, managed-host presets)
 - [ADR: narrow wp-ops to Trellis](../dev/adr-narrow-wp-ops-to-trellis.md) — the
   decision this page implements; step 6 re-count decides any second package

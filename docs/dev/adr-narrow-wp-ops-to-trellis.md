@@ -8,7 +8,7 @@ and one version per batch, not one PR per fix. The first batch shipped as 5.46.0
 [trellis-extensions-evaluation.md](trellis-extensions-evaluation.md) (the `trellis ops` plugin, shipped),
 [wp-cli-package-evaluation.md](wp-cli-package-evaluation.md) (why the scanners and audits stay standalone),
 [mcp-server-recommendations.md](mcp-server-recommendations.md),
-[cauthon-host-adapters.md](cauthon-host-adapters.md) (proposed any-host sibling, gated on step 6),
+[any-host-adapters.md](any-host-adapters.md) (proposed any-host adapter layer, gated on step 6),
 [CHANGELOG 5.46.0](../../CHANGELOG.md) (the playbook deprecation)
 
 ## Context
