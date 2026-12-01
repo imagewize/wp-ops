@@ -19,6 +19,7 @@ on:
       - 'wp-cli/**'
       - 'mcp-server/**'
       - 'docs/**'
+      - 'tests/**'
   pull_request:
     branches: [main]
     paths:
@@ -29,6 +30,7 @@ on:
       - 'wp-cli/**'
       - 'mcp-server/**'
       - 'docs/**'
+      - 'tests/**'
 
 jobs:
   build:
@@ -108,4 +110,44 @@ jobs:
             /bin/bash -n "$f" || { echo "::error file=$f::does not parse under /bin/bash 3.2"; fail=1; }
           done < <(git ls-files '*.sh')
           echo "Checked $count scripts"
+          exit $fail
+
+      - name: Shell tests run under macOS /bin/bash (3.2)
+        run: |
+          fail=0
+          while IFS= read -r f; do
+            /bin/bash "$f" || fail=1
+          done < <(git ls-files 'tests/**/*.sh')
+          exit $fail
+
+  php-tests:
+    # The PHP payloads under scripts/ (e.g. scripts/hosting/ftp-db-dump.php)
+    # run on locked-down shared hosts, so they stay dependency-free — and so
+    # do their tests under tests/php/. These are CI-only: tests/ is outside
+    # the go:embed list in assets.go and pinned there by assets_test.go, so
+    # no test code ships in the binary.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo_sqlite
+          coverage: none
+
+      - name: Lint PHP files
+        run: |
+          fail=0
+          while IFS= read -r f; do
+            php -l "$f" || fail=1
+          done < <(git ls-files '*.php')
+          exit $fail
+
+      - name: Run PHP tests
+        run: |
+          fail=0
+          while IFS= read -r f; do
+            php "$f" || fail=1
+          done < <(git ls-files 'tests/**/*.php')
           exit $fail

@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **`ftp-db-backup` no longer fails silently when remote cleanup fails.** The payload `ftp-db-dump.php` now deletes itself after its first authorised request, so a failed FTP DELE cannot leave a live dump endpoint. If the `.sql.gz` cannot be deleted, the wrapper prints a warning naming both remote paths and exits non-zero. `--token` is limited to letters and digits (it is injected with `sed`), and a failed download removes the partial local `.sql.gz`. `scripts/hosting/README.md` notes the payload's limits: literal `define()` values only, and no socket-form `DB_HOST` in the PDO fallback.
+- **`plugin-version-probe`** no longer prints every plugin twice when the skip regex matches all of them.
+- **`ftp-files-pull`** prints the `--max-files` stop message once instead of once per remaining file.
+
+## [5.50.0] - 2026-12-01
+
+### Added
+
+- **`hosting` category: FTP-only support for shared hosts without SSH/WP-CLI** (`scripts/hosting/`, patterned on a webreus.nl client whose standard packages offer neither — only reseller packages do). Five new commands: `ftp` (curl FTP(S) wrapper with forced AUTH TLS; credentials from `FTP_PASSWORD` or FileZilla Site Manager via a throwaway netrc fd, never on the command line), `ftp-scan` (recursive suspect-file scan under a remote path, default `wp-content/uploads`), `plugin-version-probe` (local `wp` vs production plugin/theme/core versions read over FTP), `ftp-db-backup` (uploads the token-gated `ftp-db-dump.php` payload under a random name, triggers it once over HTTPS, downloads the `.sql.gz`, deletes both remote files), and `ftp-files-pull` (pulls a remote directory tree, default `wp-content/uploads`). All `@platform any` except `plugin-version-probe` (`wordpress`). The payload's dump builder and wp-config parser are covered by a dependency-free test at `tests/php/ftp-db-dump-test.php`, run by a new `php-tests` CI job; `tests/` is pinned outside the binary's `go:embed` list in `assets_test.go`. Catalog regenerated (`go generate ./...`), count-test expectations bumped 68→73 and 36→41. The shell commands are covered offline by `tests/shell/hosting-test.sh` (stub `curl`/`wp` on PATH; asserts the URLs and FTP commands each command issues), run under macOS `/bin/bash` 3.2 in the `bash32-syntax` CI job.
+
+### Fixed
+
+- **`hosting` commands, caught in review before release:** `ftp-files-pull` and `plugin-version-probe` prefixed paths with the docroot that `ftp.sh` already adds (`ftp://host/public_html/public_html/...`), so the pull fetched nothing and the probe reported every plugin as absent. `ftp-files-pull` also nested downloads as `dest/<remote-path>/<remote-path>/...`; files now land directly under `--dest`. `ftp-db-backup` derived a mangled default `--name` (`tr` turned every `e m o n s u b` into `_`; `example.com` became `_xa_pl__c__`) and left the payload and dump in the remote docroot when the trigger or download failed; remote cleanup now runs from the EXIT trap.
+- **`ftp-db-dump.php` payload:** a `mysqldump` that died partway used to pass as a good backup (stderr was discarded, so the `mysqldump:` check never matched, and the exit code was ignored). The dump is now accepted only with exit status 0 and mysqldump's `-- Dump completed` trailer, written to the system temp dir (not the docroot) and gzipped in chunks; credentials go through a 0600 `--defaults-extra-file` instead of the command line, and `host:port` / `host:/socket` values are split correctly. The PDO fallback streams each statement into a gzip handle with unbuffered queries instead of building the whole dump in memory, so a large `wp_posts` no longer hits a 128M `memory_limit` (the test asserts a ~40 MB dump grows peak memory by under 8 MB; the old approach grew 41 MB); it also emits `SET NAMES utf8mb4`, and a failed run deletes the partial dump and answers 500. Covered in `tests/php/ftp-db-dump-test.php` with fake `mysqldump` binaries.
+
 ### Documentation
 
 - **New guide: "Not on Trellis? Working on any WordPress host"** (`docs/cli/any-host.md`), linked from the README's Not-on-Trellis block and `docs/cli/usage.md`. Documents the three access tiers (SSH + WP-CLI incl. managed-host gateways, local, FTP-only), the `--host`/`--site-path`/`--wp-bin`/`--php-bin` flags on `wp-db-backup`, `malware-scan` and `admin-user-create`, which `@platform wordpress` and `@platform any` commands run where, and the planned FTP-only tooling (generic FTP wrapper, uploads scan, plugin-version probe, PHP db dump) ported from the webreus.nl client pattern.

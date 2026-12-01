@@ -21,3 +21,4 @@ scripts/**/package-lock.json
 
 # VHS recordings: only the GIF made from them is committed
 assets/screenshots/*.mp4
+scripts/hosting/__pycache__/*

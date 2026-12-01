@@ -18,7 +18,7 @@ or `any` (no WordPress involved at all).
 |---|---|---|---|
 | **SSH + WP-CLI** | Shared hosting with SSH (cPanel, Plesk — Antagonist, SiteGround, …), managed gateways (WP Engine, Kinsta, Cloudways) | An SSH login and a `wp` binary on the server (or a `.phar` you upload) | All `@platform wordpress` commands |
 | **Local** | Valet, Herd, MAMP, DDEV, Lando | WP-CLI on your machine | Same commands with `--path` |
-| **FTP-only** | Shared hosts without SSH (no WP-CLI possible) | FTP(S) credentials | URL-only `@platform any` commands; file-level work via an FTP wrapper (see below) |
+| **FTP-only** | Shared hosts without SSH (no WP-CLI possible) — e.g. webreus.nl standard packages; only their reseller packages add SSH | FTP(S) credentials | `@platform any` commands plus the `hosting` category: `ftp`, `ftp-scan`, `ftp-db-backup`, `ftp-files-pull`, and `plugin-version-probe` (needs a local WP) |
 
 Managed-host specifics (gateway hostname, port, path layout) differ per account
 and per host — WP Engine's SSH gateway, Kinsta's non-standard port and Cloudways'
@@ -70,25 +70,31 @@ live source of truth — this table only names the headlines.
 - **SSH tier:** `wp-db-backup --host … --site-path …` exports the remote database
   straight to your machine. Files: `rsync` over the same SSH login, or pull
   `wp-content/uploads` the same way.
-- **FTP-only tier (no SSH, no WP-CLI):** planned, not yet shipped. The pattern is
-  proven on a client hosted at webreus.nl — a shared host whose standard packages
-  offer neither SSH nor WP-CLI (only its reseller packages do): a curl-based FTP wrapper
-  (`AUTH TLS`, credentials decoded from FileZilla's Site Manager into a throwaway
-  netrc fd — never on the command line or disk) for listing/downloading/uploading
-  files, a recursive scan for stray PHP in `wp-content/uploads`, a plugin-version
-  probe that reads each plugin's entry-file header over FTP, and a small PHP
-  script uploaded into the docroot that dumps the database (mysqldump via shell
-  when available, PDO otherwise) so it can be downloaded over FTP. These are
-  being ported into wp-ops as generic `@platform any` scripts — see
-  [the Cauthon plan](../dev/cauthon-host-adapters.md) for the gated roadmap.
+- **FTP-only tier (no SSH, no WP-CLI)** — shipped in the `hosting` category
+  (`scripts/hosting/`, all `@platform any` unless noted), patterned on a client
+  hosted at webreus.nl, whose standard packages offer neither SSH nor WP-CLI
+  (only its reseller packages do):
+  - `ftp` — curl-based FTP wrapper (`AUTH TLS`; credentials from `FTP_PASSWORD`
+    or decoded from FileZilla's Site Manager into a throwaway netrc fd — never
+    on the command line or disk) for listing/downloading/uploading/deleting.
+  - `ftp-scan` — recursive scan for stray PHP/dotfiles under a remote path
+    (default `wp-content/uploads`) — the uploads-dir malware check without SSH.
+  - `plugin-version-probe` (`@platform wordpress`) — reads each plugin's
+    entry-file `Version:` header over FTP and diffs against your local `wp`;
+    also core and themes. The update check for FTP-only hosts.
+  - `ftp-db-backup` — uploads the token-gated payload `ftp-db-dump.php` under a
+    random name, triggers it once over HTTPS (it reads `wp-config.php`, dumps
+    via mysqldump when the host allows shell, PDO otherwise), downloads the
+    `.sql.gz`, and deletes both remote files.
+  - `ftp-files-pull` — pulls a remote directory tree (default
+    `wp-content/uploads`) into a local directory, preserving structure.
 
 ## Listing plugin updates on any host
 
 Over SSH it's one command: `wp plugin list --fields=name,version,update_version`
 (run `wp-ops` with `--host`/`--site-path`, or plain ssh). On FTP-only hosts there
-is no `wp`, so the probe reads each plugin's entry-file `Version:` header over
-FTP and diffs it against your local copy — that script (written for the webreus.nl
-client) is the template for the generic version.
+is no `wp`, so `plugin-version-probe` reads each plugin's entry-file `Version:`
+header over FTP and diffs it against your local copy.
 
 ## MCP server
 
