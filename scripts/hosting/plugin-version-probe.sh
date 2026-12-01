@@ -104,7 +104,7 @@ prod_theme_version_of() {
 
   (cd "$LOCAL_PATH" && wp plugin list --fields=name,version,update_version --format=csv 2>/dev/null) \
     | awk -F, 'NR>1 && NF>=2 {gsub(/\r/,""); print $1"|"$2"|"$3}' \
-    | { [ -n "$SKIP_RE" ] && grep -vE "$SKIP_RE" || cat; } \
+    | { if [ -n "$SKIP_RE" ]; then grep -vE "$SKIP_RE" || true; else cat; fi; } \
     | while IFS='|' read -r slug localver updver; do
         main=$(basename "$(grep -l -m1 'Plugin Name:' "$LOCAL_PATH/wp-content/plugins/$slug"/*.php 2>/dev/null | head -1)" 2>/dev/null || true)
         if [ -z "$main" ]; then
