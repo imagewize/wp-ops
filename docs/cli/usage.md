@@ -60,3 +60,8 @@ Ansible playbooks, `server-monitor`, and `db-backup` all reach out over SSH
 from here. The exception is the log monitors, which execute on the host; they are
 tagged `(server)` in listings and search, and `wp-ops --json` reports the split as a
 `runs_on` field. See [Running the monitors on the server](../../trellis/monitoring/README.md#running-the-monitors-from-wp-ops).
+
+Commands also differ by what the *target* needs, not just where they run: the
+`trellis` platform needs a Trellis project, `wordpress` runs on any WP install
+(including shared hosting over SSH — `--host user@host --path ...`), and `any`
+needs no WordPress at all. See [Not on Trellis? Working on any WordPress host](any-host.md).

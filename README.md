@@ -39,7 +39,7 @@ identical and also runs outside a Trellis project, for the commands that don't n
 (`wp-db-backup`), malware scans (`malware-scan`) and admin recovery
 (`admin-user-create`) work on any WordPress host with SSH and WP-CLI, shared hosting
 included (`--host user@host --path ...`). Run `wp-ops list --platform wordpress` to
-see them all.
+see them all. Full guide: [Not on Trellis? Working on any WordPress host](docs/cli/any-host.md).
 
 ### 1. Get production into development in one step
 
