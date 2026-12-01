@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **`ftp-db-backup` no longer fails silently when remote cleanup fails.** The payload `ftp-db-dump.php` now deletes itself after its first authorised request, so a failed FTP DELE cannot leave a live dump endpoint. If the `.sql.gz` cannot be deleted, the wrapper prints a warning naming both remote paths and exits non-zero. `--token` is limited to letters and digits (it is injected with `sed`), and a failed download removes the partial local `.sql.gz`. `scripts/hosting/README.md` notes the payload's limits: literal `define()` values only, and no socket-form `DB_HOST` in the PDO fallback.
+- **`plugin-version-probe`** no longer prints every plugin twice when the skip regex matches all of them.
+- **`ftp-files-pull`** prints the `--max-files` stop message once instead of once per remaining file.
+
 ## [5.50.0] - 2026-12-01
 
 ### Added
