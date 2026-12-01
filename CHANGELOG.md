@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **`hosting` category: FTP-only support for shared hosts without SSH/WP-CLI** (`scripts/hosting/`, patterned on a webreus.nl client whose standard packages offer neither — only reseller packages do). Five new commands: `ftp` (curl FTP(S) wrapper with forced AUTH TLS; credentials from `FTP_PASSWORD` or FileZilla Site Manager via a throwaway netrc fd, never on the command line), `ftp-scan` (recursive suspect-file scan under a remote path, default `wp-content/uploads`), `plugin-version-probe` (local `wp` vs production plugin/theme/core versions read over FTP), `ftp-db-backup` (uploads the token-gated `ftp-db-dump.php` payload under a random name, triggers it once over HTTPS, downloads the `.sql.gz`, deletes both remote files), and `ftp-files-pull` (pulls a remote directory tree, default `wp-content/uploads`). All `@platform any` except `plugin-version-probe` (`wordpress`). The payload's dump builder and wp-config parser are covered by a dependency-free test at `tests/php/ftp-db-dump-test.php`, run by a new `php-tests` CI job; `tests/` is pinned outside the binary's `go:embed` list in `assets_test.go`. Catalog regenerated (`go generate ./...`), count-test expectations bumped 68→73 and 36→41.
+
 ### Documentation
 
 - **New guide: "Not on Trellis? Working on any WordPress host"** (`docs/cli/any-host.md`), linked from the README's Not-on-Trellis block and `docs/cli/usage.md`. Documents the three access tiers (SSH + WP-CLI incl. managed-host gateways, local, FTP-only), the `--host`/`--site-path`/`--wp-bin`/`--php-bin` flags on `wp-db-backup`, `malware-scan` and `admin-user-create`, which `@platform wordpress` and `@platform any` commands run where, and the planned FTP-only tooling (generic FTP wrapper, uploads scan, plugin-version probe, PHP db dump) ported from the webreus.nl client pattern.
