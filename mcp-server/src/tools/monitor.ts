@@ -75,6 +75,20 @@ function buildRemoteScript(hours: number, domain: string): string {
   return lines.join("\n");
 }
 
+// monitor.sh reads the Trellis per-site log at /srv/www/<domain>/logs/access.log. Other
+// hosts keep Nginx/Apache logs elsewhere or only in a control panel, so the script's bare
+// "Log file not found" is turned into a message that says what is and is not supported.
+export function explainMonitorFailure(code: number, stderr: string): string {
+  if (/Log file not found/i.test(stderr)) {
+    return (
+      "monitor needs the Trellis per-site access log (/srv/www/<domain>/logs/access.log) and this host " +
+      "does not have it. Hosts that keep logs elsewhere, or only in a control panel, are not supported yet. " +
+      `Original error: ${stderr.trim()}`
+    );
+  }
+  return `monitor exited ${code}${stderr ? `: ${stderr}` : ""}`;
+}
+
 export async function runMonitor(entry: EnvEntry, domain: string, hours: number): Promise<string> {
   if (!entry.sshHost) {
     throw new Error(
@@ -87,7 +101,7 @@ export async function runMonitor(entry: EnvEntry, domain: string, hours: number)
   const result = await runRemote(entry.sshHost, script);
 
   if (result.code !== 0) {
-    throw new Error(`monitor exited ${result.code}${result.stderr ? `: ${result.stderr}` : ""}`);
+    throw new Error(explainMonitorFailure(result.code, result.stderr));
   }
 
   return result.stdout.trim() + (result.stderr.trim() ? `\n\nSTDERR:\n${result.stderr.trim()}` : "");
