@@ -112,6 +112,14 @@ jobs:
           echo "Checked $count scripts"
           exit $fail
 
+      - name: Shell tests run under macOS /bin/bash (3.2)
+        run: |
+          fail=0
+          while IFS= read -r f; do
+            /bin/bash "$f" || fail=1
+          done < <(git ls-files 'tests/**/*.sh')
+          exit $fail
+
   php-tests:
     # The PHP payloads under scripts/ (e.g. scripts/hosting/ftp-db-dump.php)
     # run on locked-down shared hosts, so they stay dependency-free — and so
