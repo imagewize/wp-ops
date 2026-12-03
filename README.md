@@ -205,7 +205,7 @@ sites are run with:
 
 Imagewize's projects take their names from *The Wheel of Time*. wp-ops keeps a plain, descriptive name because it has to be typed, and takes its **mark** — an original wind rose — from the Windfinders, the Sea Folk channelers who find the wind and bring the ship to port. The reasoning and the alternates considered are in [`assets/logos/`](assets/logos/README.md).
 
-Want wp-ops and an AI agent set up for your agency's WordPress workflow? [Imagewize does it at a fixed price](https://imagewize.com/claude-code-setup-wordpress-agencies/).
+Want wp-ops and an AI agent set up for your agency's WordPress workflow? [Imagewize does it at a fixed price](https://imagewize.com/ai-agent-setup-wordpress-agencies/).
 
 ## License
 
