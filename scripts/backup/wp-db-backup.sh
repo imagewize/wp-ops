@@ -219,7 +219,7 @@ echo "Exporting database..."
 # pipefail (set above) is what makes this safe: without it the exit status
 # would be gzip's, and a WP-CLI failure would leave a valid gzip of an error
 # message sitting there looking like a backup.
-if ! wp_run "db export - --path=$(printf '%q' "$WP_PATH") --skip-plugins --skip-themes" \
+if ! wp_run "db export - --single-transaction --path=$(printf '%q' "$WP_PATH") --skip-plugins --skip-themes" \
         | gzip > "${DEST_DIR}/${BACKUP_FILE}"; then
     echo "Error: database export failed." >&2
     rm -f "${DEST_DIR}/${BACKUP_FILE}"

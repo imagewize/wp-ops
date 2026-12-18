@@ -336,8 +336,9 @@ PROD_HOME=\$(printf '%s\\n' \"\$PROD_URLS\" | sed -n 2p)
 [ -n \"\$PROD_URL\" ] && [ -n \"\$PROD_HOME\" ] || { echo '✗ Could not read siteurl/home from ${REMOTE_HOST} — local database untouched'; exit 1; }
 echo \"  siteurl: \$PROD_URL\"
 echo \"  home:    \$PROD_HOME\"
-# Compress on the remote so only the gzipped dump crosses the network.
-${REMOTE_SSH} 'set -o pipefail; cd ${REMOTE_PATH} && wp db export - --path=${WP_PATH} | gzip' > ${REMOTE_DUMP}
+# Dump on the remote into a temp file first (--single-transaction, no table locks), then send the finished
+# gzip: streaming the dump itself ties its lock time to this connection's speed.
+${REMOTE_SSH} 'set -o pipefail; cd ${REMOTE_PATH} && T=\$(mktemp /tmp/wp-ops-dump.XXXXXX) && trap "rm -f \$T" EXIT && nice -n 10 wp db export - --single-transaction --path=${WP_PATH} | gzip > \$T && cat \$T' > ${REMOTE_DUMP}
 gzip -t ${REMOTE_DUMP} || { echo '✗ Downloaded dump is not valid gzip — local database untouched'; exit 1; }
 gzip -dc ${REMOTE_DUMP} | tail -n 3 | grep -q -- '-- Dump completed' || { echo '✗ Downloaded dump is incomplete (no Dump completed footer) — local database untouched'; exit 1; }
 echo \"✓ ${REMOTE_DUMP} (\$(du -h ${REMOTE_DUMP} | cut -f1), verified)\"
