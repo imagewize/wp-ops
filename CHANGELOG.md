@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.51.1] - 2026-12-18
+
 ### Fixed
 
 - **Database backups no longer hold table locks for as long as the connection is slow.** `db-backup`, `db-pull` and `wp-db-backup` streamed `wp db export -` through SSH, and mysqldump's default is to read-lock every table while it runs. On a slow link (about 70 KB/s from Jakarta) the dump stalled with its locks held, WordPress's own writes queued behind them, and imagewize.com answered requests in up to ~120 s until the dump was killed (Dec 18, 2026). `db-backup` and `db-pull` now dump on the server into a `mktemp` file (`nice`d, `--single-transaction`, gzipped there), and only the finished file is downloaded; the temp file is removed on exit. `wp-db-backup` keeps its streaming path but adds `--single-transaction`. A real run against production: server-side dump about 40 s, site stayed at 200 in 2.5 s while the download took 3 minutes.
