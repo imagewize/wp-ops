@@ -11,6 +11,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **`wp-ops mcp-register --apply`** registers the MCP server through each client's own CLI instead of only printing snippets: `claude mcp add --transport stdio --scope user wp-ops -- …/run.sh`, `vibe mcp add wp_ops --transport stdio --command …/run.sh`, and `codex mcp add wp_ops -- …/run.sh` (the Codex entry also covers the ChatGPT desktop app, which shares `~/.codex/config.toml`). After each run it re-reads the config to verify the entry landed. Default stays read-only; clients whose CLI is not on PATH, or whose config can't be parsed, still get the printed snippet, and wp-ops itself never rewrites those config files — the vendor CLI does. Vendor commands run from the home directory so a client defaulting to project scope writes its user-level config, not a repo-local one.
 
+## [5.51.1] - 2026-12-18
+
+### Fixed
+
+- **Database backups no longer hold table locks for as long as the connection is slow.** `db-backup`, `db-pull` and `wp-db-backup` streamed `wp db export -` through SSH, and mysqldump's default is to read-lock every table while it runs. On a slow link (about 70 KB/s from Bangkok) the dump stalled with its locks held, WordPress's own writes queued behind them, and imagewize.com answered requests in up to ~120 s until the dump was killed (Dec 18, 2026). `db-backup` and `db-pull` now dump on the server into a `mktemp` file (`nice`d, `--single-transaction`, gzipped there), and only the finished file is downloaded; the temp file is removed on exit. `wp-db-backup` keeps its streaming path but adds `--single-transaction`. A real run against production: server-side dump about 40 s, site stayed at 200 in 2.5 s while the download took 3 minutes.
+
 ## [5.51.0] - 2026-12-01
 
 ### Added

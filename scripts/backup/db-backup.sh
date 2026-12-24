@@ -7,10 +7,11 @@
 # provisions and chowns /srv/www, never /srv/backups itself, so the old
 # server-side version of this script (which wrote there) failed with a
 # permission error on every site's first run. This version never touches
-# that path: it SSHes into the site's own web dir (already web-user-writable
-# since Trellis deploys there), runs `wp db export` over that connection, and
-# gzips the stream straight into a local database_backup/ directory. No
-# remote temp file, so nothing needs cleaning up on the server either.
+# that path: it SSHes in as the web user, dumps with `wp db export
+# --single-transaction` into a mktemp file under /tmp (always writable, removed
+# again on exit), then downloads the finished gzip into a local database_backup/
+# directory. The dump never runs at the speed of your connection, so it cannot
+# hold database locks while a slow download drags on.
 #
 # Usage:
 #   ./db-backup.sh [site-name] [environment] [options]
@@ -43,7 +44,7 @@ usage() {
     echo "Usage: $(basename "$0") [site-name] [environment] [options]"
     echo ""
     echo "Back up a remote site's database over SSH, straight to your machine."
-    echo "Streams 'wp db export' over the SSH connection and gzips it locally —"
+    echo "Dumps with 'wp db export --single-transaction' into a temp file on the server, then downloads it —"
     echo "no file is ever written to the server."
     echo ""
     echo "Arguments:"
@@ -148,10 +149,33 @@ echo ""
 
 mkdir -p "$DEST_DIR"
 
-log "Exporting ${ENVIRONMENT} database from ${REMOTE_HOST}..."
+# Why two steps: streaming `wp db export -` straight through SSH ties the dump's
+# length to the speed of this connection. mysqldump's default is to read-lock
+# every table while it runs, so on a slow link the locks were held for minutes
+# and WordPress's own writes queued behind them: the live site hung (Dec 18, 2026,
+# up to ~120 s per request until the dump was killed). Now the server dumps into
+# a temp file at disk speed, with --single-transaction (a consistent InnoDB
+# snapshot, no table locks) and a lowered CPU priority, and only then does the
+# finished file cross the network.
+log "Exporting ${ENVIRONMENT} database from ${REMOTE_HOST} (to a temp file on the server first)..."
+REMOTE_TMP=$(ssh -o StrictHostKeyChecking=no "web@${REMOTE_HOST}" "mktemp /tmp/wp-ops-dump.XXXXXX") || {
+    error "Could not create a temp file on ${REMOTE_HOST}."
+    exit 1
+}
+cleanup_remote() {
+    ssh -o StrictHostKeyChecking=no "web@${REMOTE_HOST}" "rm -f '${REMOTE_TMP}'" >/dev/null 2>&1 || true
+}
+trap cleanup_remote EXIT
+
 if ! ssh -o StrictHostKeyChecking=no "web@${REMOTE_HOST}" \
-    "cd ${REMOTE_PATH} && wp db export - --path=${WP_PATH}" | gzip > "${DEST_DIR}/${BACKUP_FILE}"; then
+    "set -o pipefail; cd ${REMOTE_PATH} && nice -n 10 wp db export - --single-transaction --path=${WP_PATH} | gzip > '${REMOTE_TMP}'"; then
     error "Database export failed."
+    exit 1
+fi
+
+log "Downloading the finished dump..."
+if ! ssh -o StrictHostKeyChecking=no "web@${REMOTE_HOST}" "cat '${REMOTE_TMP}'" > "${DEST_DIR}/${BACKUP_FILE}"; then
+    error "Download failed."
     rm -f "${DEST_DIR}/${BACKUP_FILE}"
     exit 1
 fi
