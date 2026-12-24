@@ -1,13 +1,9 @@
 import { spawn } from "node:child_process";
-import { gunzipSync } from "node:zlib";
 import type { EnvEntry } from "../registry.js";
 import { hasTrellisVm, resolveWpBin, resolvePhpBin } from "../registry.js";
 import { runWpCliRaw } from "./wpCli.js";
 import { runDbBackup } from "./dbBackup.js";
-
-function shellQuote(arg: string): string {
-  return `'${arg.replace(/'/g, `'\\''`)}'`;
-}
+import { dumpRemoteDatabase } from "./remoteDump.js";
 
 interface BufferExecResult {
   stdout: Buffer;
@@ -139,26 +135,10 @@ export async function runDbPull(
   // duplicating export logic.
   const backup = await runDbBackup(devEntry, site, "development");
 
-  // Gzip on the remote so only the compressed dump crosses the network (plain
-  // SQL is several times larger); pipefail keeps a failed export from passing
-  // as a valid gzip stream.
-  const exportCmd =
-    "set -o pipefail; " +
-    [...fromWpCommand, "db", "export", "-", `--path=${fromEntry.remotePath}`].map(shellQuote).join(" ") +
-    " | gzip";
-  const compressed = await exec("ssh", [fromEntry.sshHost, exportCmd], undefined, Buffer.alloc(0));
-  if (compressed.code !== 0) {
-    throw new Error(`Remote db export from "${fromEnv}" failed (exit ${compressed.code}): ${compressed.stderr}`);
-  }
-  let sql: Buffer;
-  try {
-    sql = gunzipSync(compressed.stdout);
-  } catch (err) {
-    throw new Error(`Downloaded dump from "${fromEnv}" is not valid gzip — development untouched: ${String(err)}`);
-  }
-  if (!sql.subarray(-512).toString("latin1").includes("-- Dump completed")) {
-    throw new Error(`Downloaded dump from "${fromEnv}" is incomplete (no "Dump completed" footer) — development untouched.`);
-  }
+  // Dump on the remote into a temp file (--single-transaction, no table locks),
+  // download only the finished gzip, and verify it before touching development —
+  // see remoteDump.ts. A failure here leaves development untouched.
+  const { sql } = await dumpRemoteDatabase(fromEntry.sshHost, fromWpCommand, fromEntry.remotePath, fromEnv);
 
   const importResult = await exec(
     "trellis",
