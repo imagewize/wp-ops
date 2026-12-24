@@ -206,14 +206,30 @@ npm run build
 `config/sites.json` is gitignored since it encodes your local paths/hosts. Set
 `WP_OPS_SITES_CONFIG=/path/to/sites.json` to point at a different location.
 
-## Quick check: `wp-ops mcp-register`
+## Quick check: `wp-ops mcp-register [--apply]`
 
 Before doing any of this by hand, run `wp-ops mcp-register`. It checks
 `~/.claude.json`, `~/.vibe/config.toml`, and `~/.codex/config.toml` for an
 existing wp-ops entry and, for whichever ones are missing it, prints the exact
 block to paste — with the real path to `run.sh` on this machine already filled
 in, so there's no `/absolute/path/to/wp-ops/...` placeholder to get wrong.
-Read-only: it never writes to a config file itself.
+Read-only by default: it never writes to a config file itself.
+
+With `--apply` it registers for you instead of printing: for every client whose
+own CLI is installed it runs the vendor's own add command —
+
+```bash
+claude mcp add --transport stdio --scope user wp-ops -- /abs/path/to/mcp-server/run.sh
+vibe   mcp add wp_ops --transport stdio --command /abs/path/to/mcp-server/run.sh
+codex  mcp add wp_ops -- /abs/path/to/mcp-server/run.sh   # also covers the ChatGPT desktop app
+```
+
+— re-reads the config afterwards to verify the entry landed, and falls back to
+the printed snippet only for clients whose CLI is not on PATH (or whose config
+it can't parse — those are never touched). The vendor CLI owns its config file,
+so wp-ops itself never rewrites `~/.claude.json` or the TOML files. The vendor
+commands are run from your home directory so a client that would default to
+project scope writes its user-level config instead of a repo-local one.
 
 `mcp-register` shipped in wp-ops 5.2.0. If the command isn't found, update the
 CLI first:

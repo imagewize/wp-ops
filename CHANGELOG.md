@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.52.0] - 2026-12-24
+
+### Added
+
+- **`wp-ops mcp-register --apply`** registers the MCP server through each client's own CLI instead of only printing snippets: `claude mcp add --transport stdio --scope user wp-ops -- …/run.sh`, `vibe mcp add wp_ops --transport stdio --command …/run.sh`, and `codex mcp add wp_ops -- …/run.sh` (the Codex entry also covers the ChatGPT desktop app, which shares `~/.codex/config.toml`). After each run it re-reads the config to verify the entry landed. Default stays read-only; clients whose CLI is not on PATH, or whose config can't be parsed, still get the printed snippet, and wp-ops itself never rewrites those config files — the vendor CLI does. Vendor commands run from the home directory so a client defaulting to project scope writes its user-level config, not a repo-local one.
+
 ## [5.51.1] - 2026-12-18
 
 ### Fixed
