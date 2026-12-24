@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **`wp-ops mcp-register --apply`** registers the MCP server through each client's own CLI instead of only printing snippets: `claude mcp add --transport stdio --scope user wp-ops -- …/run.sh`, `vibe mcp add wp_ops --transport stdio --command …/run.sh`, and `codex mcp add wp_ops -- …/run.sh` (the Codex entry also covers the ChatGPT desktop app, which shares `~/.codex/config.toml`). After each run it re-reads the config to verify the entry landed. Default stays read-only; clients whose CLI is not on PATH, or whose config can't be parsed, still get the printed snippet, and wp-ops itself never rewrites those config files — the vendor CLI does. Vendor commands run from the home directory so a client defaulting to project scope writes its user-level config, not a repo-local one.
+- **`wp-ops mcp-serve`** runs the MCP server in Streamable HTTP mode for web chat UIs (claude.ai, Le Chat, ChatGPT web) that can only connect by URL: it generates a fresh bearer token when none is set, starts `mcp-server/serve.sh` on `127.0.0.1:3000` (`--port`/`--host`/`--token` to override), and when `cloudflared` or `ngrok` is installed (`--tunnel auto|cloudflared|ngrok|none`) brings up a quick tunnel and prints the exact `URL` + `Authorization: Bearer …` block to paste into the connector dialog. Ctrl+C tears down server and tunnel. The new `mcp-server/serve.sh` launcher (cataloged as `mcp-server/serve`, embedded alongside `run.sh`) keeps run.sh's rebuild-if-stale behavior and refuses to start without `WP_OPS_MCP_TOKEN`.
+
 ## [5.51.0] - 2026-12-01
 
 ### Added

@@ -49,7 +49,7 @@ import "embed"
 
 //go:embed scripts trellis wp-cli docs README.md CLAUDE.md CHANGELOG.md LICENSE.md
 //go:embed mcp-server/src mcp-server/config/sites.example.json
-//go:embed mcp-server/dev.sh mcp-server/run.sh mcp-server/start.sh
+//go:embed mcp-server/dev.sh mcp-server/run.sh mcp-server/serve.sh mcp-server/start.sh
 //go:embed mcp-server/Dockerfile mcp-server/README.md mcp-server/tsconfig.json
 //go:embed mcp-server/package.json mcp-server/package-lock.json
 var FS embed.FS
