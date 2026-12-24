@@ -7,10 +7,7 @@ import { gzip as gzipCallback } from "node:zlib";
 import type { EnvEntry } from "../registry.js";
 import { hasTrellisVm, resolveWpBin, resolvePhpBin } from "../registry.js";
 import { stripVmBannerFromBuffer } from "./wpCli.js";
-
-function shellQuote(arg: string): string {
-  return `'${arg.replace(/'/g, `'\\''`)}'`;
-}
+import { dumpRemoteDatabase } from "./remoteDump.js";
 
 const gzip = promisify(gzipCallback);
 
@@ -73,18 +70,21 @@ export async function runDbBackup(entry: EnvEntry, site: string, env: string): P
       )
     );
   } else if (entry.sshHost && entry.remotePath) {
-    // Streams the export over SSH stdout so nothing is ever written to disk on the
-    // remote host (same rationale as securityScan's remote path).
-    const remoteCommand = [...wpCommand, "db", "export", "-", `--path=${entry.remotePath}`].map(shellQuote).join(" ");
-    sql = await exportSql("ssh", [entry.sshHost, remoteCommand]);
+    // Dumps on the server into a temp file (--single-transaction, no table locks)
+    // and downloads only the finished gzip — see remoteDump.ts for why streaming
+    // `wp db export -` over SSH is not safe on a slow link.
+    const dump = await dumpRemoteDatabase(entry.sshHost, wpCommand, entry.remotePath, `${site}/${env}`);
+    return writeBackup(dump.compressed, site, env);
   } else if (entry.localPath) {
     sql = await exportSql(wpCommand[0], [...wpCommand.slice(1), "db", "export", "-", `--path=${entry.localPath}`]);
   } else {
     throw new Error("Site/env entry has none of: trellisDir+vmWorkdir, sshHost+remotePath, localPath, or url.");
   }
 
-  const compressed = await gzip(sql);
+  return writeBackup(await gzip(sql), site, env);
+}
 
+async function writeBackup(compressed: Buffer, site: string, env: string): Promise<BackupResult> {
   const destDir = path.join(backupRoot(), site, env);
   await mkdir(destDir, { recursive: true });
 

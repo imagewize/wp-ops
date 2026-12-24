@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.52.1] - 2026-12-24
+
+### Fixed
+
+- **The MCP `db_backup` and `db_pull` tools no longer stream the dump over SSH.** 5.51.1 fixed the table-lock stall in the shell scripts only; the MCP tools kept the old path, running `wp db export -` through SSH stdout without `--single-transaction`, so a slow link could still hold every table locked while WordPress writes queued behind the dump (#316). Both tools now share one helper (`mcp-server/src/tools/remoteDump.ts`) that dumps on the server into a `mktemp` file (`nice`d, `--single-transaction`, gzipped there), downloads only the finished file, checks it is valid gzip with a `-- Dump completed` footer, and removes the temp file on every exit path. `db_backup` previously did no completeness check at all. Trellis VM and local exports are unchanged.
+
 ## [5.52.0] - 2026-12-24
 
 ### Added
