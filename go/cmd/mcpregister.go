@@ -53,8 +53,8 @@ func init() {
 	rootCmd.AddCommand(mcpRegisterCmd)
 }
 
-// mcpLookPath and runVendorCmd are package vars so tests can stub them;
-// mcpserve.go reuses mcpLookPath for tunnel-tool detection.
+// mcpLookPath and runVendorCmd are package vars
+// so tests can run without the vendor CLIs installed.
 var mcpLookPath = osexec.LookPath
 
 var runVendorCmd = func(dir, bin string, args []string) (string, error) {

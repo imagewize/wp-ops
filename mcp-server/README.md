@@ -384,35 +384,6 @@ remote/cloud-hosted client, or multiple clients meant to share one long-running 
 instance. A local Claude Code/Desktop, Mistral Vibe CLI, or OpenAI Codex CLI should use
 stdio instead — see the "Register with ..." sections above.
 
-### Easy path: `wp-ops mcp-serve`
-
-For the web chat UIs — claude.ai, Le Chat (chat.mistral.ai), the ChatGPT web app —
-which can only paste a URL into a connector dialog (Settings/Connectors > add custom
-connector) and can never spawn a local stdio process, run:
-
-```bash
-wp-ops mcp-serve
-```
-
-It generates a fresh bearer token for the run (unless `--token`/`WP_OPS_MCP_TOKEN`
-is set), starts the server via `mcp-server/serve.sh` on `127.0.0.1:3000`
-(`--port`/`--host` to change), and when `cloudflared` or `ngrok` is installed
-(`--tunnel auto|cloudflared|ngrok|none`) brings up a quick tunnel and prints the
-exact block to paste:
-
-```
-  Public URL: https://….trycloudflare.com/mcp   (via cloudflared quick tunnel — dies with this process)
-  Token:      74e3fc8e…   (generated for this run)
-
-  URL:     https://….trycloudflare.com/mcp
-  Header:  Authorization: Bearer 74e3fc8e…
-```
-
-The quick tunnel dies with the process — for a stable URL, put a TLS reverse proxy
-in front and use `--tunnel none`. Ctrl+C stops everything.
-
-### Manual form
-
 For clients that connect over a URL instead of spawning a local process:
 
 ```bash
@@ -420,8 +391,6 @@ MCP_TRANSPORT=http \
 WP_OPS_MCP_TOKEN="$(openssl rand -hex 32)" \
 MCP_HTTP_PORT=3000 \
 npm start
-# or: mcp-server/serve.sh, the same thing with rebuild-if-stale and a
-# no-token refusal built in
 ```
 
 The server **refuses to start in HTTP mode without `WP_OPS_MCP_TOKEN` set** — this

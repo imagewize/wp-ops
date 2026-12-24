@@ -126,7 +126,6 @@ func rootLong(name string) string {
 		{name + " doctor", "Check dependencies and environment"},
 		{name + " init", "Install shell completions"},
 		{name + " mcp-register [--apply]", "Show or apply MCP registration for Claude/Vibe/Codex"},
-		{name + " mcp-serve", "Serve the MCP server over HTTP, with optional public tunnel URL"},
 		{name + " --json", "Output the command list as JSON"},
 		{name + " --version", "Show version"},
 	}

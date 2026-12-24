@@ -62,7 +62,6 @@ func TestEmbedIncludesTrackedFiles(t *testing.T) {
 	want := []string{
 		"mcp-server/dev.sh",
 		"mcp-server/run.sh",
-		"mcp-server/serve.sh",
 		"mcp-server/start.sh",
 		"mcp-server/package.json",
 		"mcp-server/package-lock.json",

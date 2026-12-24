@@ -4128,23 +4128,6 @@
   },
   {
     "category": "mcp-server",
-    "key": "mcp-server/serve",
-    "description": "Rebuild if stale and start the MCP server for Streamable HTTP transport",
-    "script_path": "mcp-server/serve.sh",
-    "runs_on": "local",
-    "runs": "local",
-    "requires": [
-      "npm",
-      "node"
-    ],
-    "manifest_category": "mcp-server",
-    "platform": "any",
-    "mutates": true,
-    "display_category": "mcp-server",
-    "annotated": true
-  },
-  {
-    "category": "mcp-server",
     "key": "mcp-server/start",
     "description": "Build and start the MCP server",
     "script_path": "mcp-server/start.sh",
