@@ -98,7 +98,8 @@ jobs:
     # The bash version is what matters, not the OS, so this builds 3.2.57 on
     # Linux: macOS runners are scarce, and pull requests waited 5 to 15 minutes
     # for a 10-second job. macos-after-merge covers what does differ on a Mac.
-    runs-on: ubuntu-latest
+    # Pinned: a newer image brings a newer compiler, which can break the build.
+    runs-on: ubuntu-24.04
     env:
       BASH_SHA256: 3fa9daf85ebf35068f090ce51283ddeeb3c75eb5bc70b1a4a7cb05868bfe06a4
     steps:
@@ -122,7 +123,9 @@ jobs:
           echo "$BASH_SHA256  bash.tar.gz" | sha256sum -c -
           tar xzf bash.tar.gz
           cd bash-3.2.57
-          ./configure --without-bash-malloc CFLAGS='-O1 -w -std=gnu89' > /dev/null
+          # In CC, not CFLAGS: the build helpers ignore CFLAGS, and this is
+          # pre-C99 code that newer compilers reject by default.
+          ./configure --without-bash-malloc CC='gcc -std=gnu89' CFLAGS='-O1 -w' > /dev/null
           make -j2 > make.log 2>&1 || { tail -50 make.log; exit 1; }
           mkdir -p ~/bash32 && cp bash ~/bash32/bash
 
