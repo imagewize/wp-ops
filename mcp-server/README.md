@@ -206,6 +206,12 @@ npm run build
 `config/sites.json` is gitignored since it encodes your local paths/hosts. Set
 `WP_OPS_SITES_CONFIG=/path/to/sites.json` to point at a different location.
 
+The tools' `site` and `env` parameters only accept keys from this file. A call
+that fails with `"demo.example.com" is not one of ...` means the site has no
+entry here, even if it exists in Trellis's `wordpress_sites.yml` (which the CLI
+commands use instead). Add an entry and restart the MCP server: the list is read
+once, at startup.
+
 ## Quick check: `wp-ops mcp-register [--apply]`
 
 Before doing any of this by hand, run `wp-ops mcp-register`. It checks

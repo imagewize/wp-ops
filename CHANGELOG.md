@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.52.2] - 2026-12-29
+
+### Fixed
+
+- **`db-pull` works again on a Trellis VM.** Since 5.51.1 every run stopped with `-f: command not found` before anything reached the VM: the double quotes around the remote temp file's cleanup `trap` were not escaped, so they ended the generated pull script early (#318). No local or remote database was touched. `tests/shell/db-pull-test.sh` now runs the whole pull offline against stubs, since `bash -n` cannot catch this.
+
 ## [5.52.1] - 2026-12-24
 
 ### Fixed
