@@ -25,18 +25,20 @@ Run the tests for what you changed before pushing. All of them work offline: no 
 
 | Changed | Run | CI job (`go-build.yml`) |
 |---|---|---|
-| Any `.sh` | `/bin/bash -n script.sh`, then `/bin/bash tests/shell/<name>-test.sh` | `bash32-syntax` (macOS, bash 3.2) |
+| Any `.sh` | `/bin/bash -n script.sh`, then `/bin/bash tests/shell/<name>-test.sh` | `bash32` (bash 3.2 on Linux), and `macos-after-merge` once merged |
 | Any `.sh` | `git ls-files -z '*.sh' \| xargs -0 shellcheck -S error` and the same with `-i SC1078,SC1079` | `shellcheck` |
 | `trellis/backup/database-*.yml` | `/bin/bash tests/ansible/database-playbooks-test.sh` (needs `ansible-playbook`, skipped without it) | `playbook-tests` |
 | `mcp-server/` | `cd mcp-server && npm ci && npx tsc --noEmit && npm test` | `mcp-tests` |
 | `go/`, script manifests | `go generate ./... && go test ./...` | `build` |
 | `.php` | `php tests/php/<name>-test.php` | `php-tests` |
 
-- Every tracked `tests/**/*.sh` and `tests/**/*.php` runs in CI automatically; a new file needs no workflow change. New files must be committed to be picked up.
+- Every tracked `tests/shell/*.sh` and `tests/**/*.php` runs in CI automatically; a new file needs no workflow change. New files must be committed to be picked up.
 - **A bug fix comes with a test that fails without it.** Run the new test against the old code once to see it fail.
 - Shell tests put stub `ssh`, `wp`, `trellis` and `mktemp` binaries first on `PATH` and run the real script, so every quoting layer is really parsed. Copy `tests/shell/db-pull-test.sh` as a starting point. A syntax check is not enough: the unescaped quotes behind #318 passed `/bin/bash -n` and broke every `db-pull`.
 - Test the failure path too: a failed or cut-short export must exit non-zero, leave the target database untouched and clean up its temp files.
 - **Exports of a live database use `--single-transaction`, run into a temp file on the server, and check for errors with `pipefail`.** Without the first, mysqldump keeps tables locked. When you fix one backup path, check the others: `db-backup`, `db-pull`, `db-push`, `wp-db-backup`, `site-backup`, the three database playbooks and `mcp-server/src/tools/remoteDump.ts`.
+- Pull requests test on bash 3.2 built on Linux, because GitHub's macOS runners are often queued for minutes. Apple's bash and BSD tools (`sed`, `date`, `find`, `stat`) are checked in CI only after the merge, so run the shell tests on a Mac before pushing.
+- Do not rely on `set -e` for a `( … )` block: standard bash 3.2 ignores its failure, Apple's does not. Write `( … ) || exit 1`.
 - Use `/bin/bash`, not plain `bash`. On a Mac with Homebrew bash, `bash` is 5.x and accepts syntax that 3.2 rejects. A bash-4 feature that parses on 3.2 but fails at runtime is only caught by running the script.
 - Stubs do not replace a real run. For commands no test covers, use safe flags first (`--check`, `--diff`, `--dry-run`), and say in the PR what was not run against a real server.
 - Describe manual verification steps in the relevant `README.md` (inputs, expected outputs, cleanup).
