@@ -31,6 +31,7 @@ This is a collection of tools, scripts, and documentation for WordPress operatio
     - `scripts/patterns/screenshot-patterns.sh` - Create temp WP page, screenshot pattern, delete page, convert to WebP
   - `scripts/misc/` - Miscellaneous utilities
     - `scripts/misc/find-and-replace-files.sh` - Batch find-and-replace files across projects
+- **tests/** - Offline tests, not shipped in the binary: `tests/shell/` (scripts), `tests/ansible/` (database playbooks), `tests/php/` (PHP payloads). MCP server tests are in `mcp-server/test/`
 - **docs/** - Documentation. Design and planning docs (ADRs, milestone trackers,
   audits, evaluations) live in `docs/dev/`, out of the way of readers looking for
   a guide; the other subdirectories are operational guides, which carry no
@@ -293,6 +294,9 @@ Before running backup operations on production:
 - Database operations should always use WP-CLI through `wp` commands, not direct MySQL
 - Shell scripts should follow the existing pattern of configuration variables at the top
 - Shell scripts must run on macOS's `/bin/bash` 3.2: test with `/bin/bash script.sh` and `/bin/bash -n`, never plain `bash`, which resolves to Homebrew's bash 5 on a dev Mac and hides 3.2 syntax errors. AGENTS.md (Coding Style) lists the constructs to avoid.
+- **Run the tests before pushing.** AGENTS.md (Testing Guidelines) has the table of which command covers which files; all tests run offline, and CI runs them all. A bug fix comes with a test that fails without it. Check that CI is green before calling a PR ready.
+- **Fix the whole class of bug, not one instance.** The database scripts, playbooks and MCP tools share the same patterns; 5.52.2 to 5.52.4 were three releases because each fix looked at one script. AGENTS.md lists the paths to check.
+- The live site is not a test: `db-push` overwrites a remote database, so ask before running it anywhere.
 - Nginx configuration files use Jinja2 templating (`.conf.j2` extension)
 - All backup/pull/push operations require both `site` and `env` parameters
 - The repository contains documentation-only tools; they're copied into Trellis projects for actual use
