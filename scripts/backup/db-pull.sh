@@ -362,7 +362,11 @@ echo \"=== Done: \$DEV_URL now has the ${ENVIRONMENT} database ===\"
 
 # Feed the script on stdin rather than as an argument: `trellis vm shell`
 # echoes its full command line, which would print all of the above.
-(cd "$TRELLIS_DIR" && trellis vm shell --workdir "$WORKDIR" -- bash -s <<< "$PULL_COMMAND")
+# Checked explicitly: standard bash 3.2 does not apply set -e to a failed ( ).
+(cd "$TRELLIS_DIR" && trellis vm shell --workdir "$WORKDIR" -- bash -s <<< "$PULL_COMMAND") || {
+    error "Database pull failed. See the last step above."
+    exit 1
+}
 
 echo ""
 echo -e "${GREEN}Database pull complete.${NC}"

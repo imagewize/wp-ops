@@ -431,10 +431,14 @@ PUSH_DUMP=$(printf '%q' "$PUSH_DUMP")
 # The whole script sits in one { } block so bash parses it before running any
 # of it, and nothing inside can read the rest of the script from stdin. Fed on
 # stdin because `trellis vm shell` echoes its command line.
+# Checked explicitly: standard bash 3.2 does not apply set -e to a failed ( ).
 (cd "$TRELLIS_DIR" && trellis vm shell --workdir "$WORKDIR" -- bash -s <<< "{
 ${INPUTS}
 ${PUSH_STEPS}
-}")
+}") || {
+    error "Database push failed. See the last step above."
+    exit 1
+}
 
 echo ""
 echo -e "${GREEN}Database push complete.${NC}"

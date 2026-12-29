@@ -276,7 +276,7 @@ echo ""
 
 # --- Step 4: Valet link -----------------------------------------------------
 echo "Linking with Valet..."
-(cd "$SITE_DIR" && valet link "$SLUG")
+(cd "$SITE_DIR" && valet link "$SLUG") || exit 1
 if [ "$SECURE" = true ]; then
     (cd "$SITE_DIR" && valet secure "$SLUG")
 fi

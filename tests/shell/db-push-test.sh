@@ -95,6 +95,7 @@ check() {
 }
 called() { grep -qF -- "$1" "$WORK/calls.log"; }
 output_has() { grep -qF -- "$1" "$WORK/out.log"; }
+output_lacks() { ! output_has "$1"; }
 not_called() { ! called "$1"; }
 no_remote_temp() { [ -z "$(ls -A "$WORK/remote-tmp")" ]; }
 # The upload has to be finished before the import starts.
@@ -152,6 +153,7 @@ check "upload cut: removed the remote temp files" no_remote_temp
 export STUB_IMPORT_FAIL=1
 run_push
 check "import failure: exits non-zero" test "$RC" -ne 0
+check "import failure: does not claim success" output_lacks "Database push complete"
 check "import failure: restores the backup" imported "backup from remote"
 check "import failure: reports the restore" output_has "back to its state before the push"
 check "import failure: restores from the copy on the server" not_called "gzip -dc | wp db import"

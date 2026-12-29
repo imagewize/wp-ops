@@ -115,6 +115,7 @@ check "multisite: fixes wp_site" called "UPDATE wp_site SET domain = REPLACE(dom
 export STUB_EXPORT_FAIL=1
 run_pull
 check "export failure: exits non-zero" test "$RC" -ne 0
+check "export failure: does not claim success" output_lacks "Database pull complete"
 check "export failure: got as far as the remote export" called "remote wp db export"
 check "export failure: local database untouched" test ! -e "$WORK/imported.sql"
 check "export failure: removed the remote temp file" test ! -e "$WORK/remote-tmp"
