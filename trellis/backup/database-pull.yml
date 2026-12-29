@@ -104,9 +104,12 @@
       mode: 0755
     become: no
 
+  # --single-transaction: without it mysqldump read-locks every table while it
+  # runs. pipefail: without it a failed export passes as a good (empty) gzip.
   - name: Create database dump on {{ env }}
-    shell: wp db export --allow-root - | gzip > {{ dump_file }}
+    shell: set -o pipefail; nice -n 10 wp db export --allow-root - --single-transaction | gzip > {{ dump_file }} || { rm -f {{ dump_file }}; exit 1; }
     args:
+      executable: /bin/bash
       chdir: "{{ project_web_dir }}"
 
   - name: Pull database dump from {{ env }} to development
@@ -123,18 +126,20 @@
   - name: Export development database before importing dump (backup)
     delegate_to: localhost
     vars:
-      dev_cmd: "wp db export --path=web/wp - | gzip > database_backup/{{ backup_file }}"
+      dev_cmd: "set -o pipefail; wp db export --path=web/wp - | gzip > database_backup/{{ backup_file }}"
     shell: "{{ dev_uses_vm | bool | ternary(dev_vm_shell ~ (dev_cmd | quote), dev_cmd) }}"
     args:
+      executable: /bin/bash
       chdir: "{{ dev_run_dir }}"
     become: no
 
   - name: Import database dump on development
     delegate_to: localhost
     vars:
-      dev_cmd: "gzip -c -d {{ dump_file }} | wp db import --path=web/wp -"
+      dev_cmd: "set -o pipefail; gzip -c -d {{ dump_file }} | wp db import --path=web/wp -"
     shell: "{{ dev_uses_vm | bool | ternary(dev_vm_shell ~ (dev_cmd | quote), dev_cmd) }}"
     args:
+      executable: /bin/bash
       chdir: "{{ dev_run_dir }}"
     become: no
 

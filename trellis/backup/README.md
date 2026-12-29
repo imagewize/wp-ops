@@ -135,7 +135,7 @@ ansible-playbook database-backup.yml -e site=example.com -e env=development
 
 #### Alternative: Direct Shell Script Method
 
-**Prefer [`scripts/backup/db-backup.sh`](../../scripts/backup/db-backup.sh)** (`wp-ops db-backup example.com production`) for a quick manual backup of a remote environment. It SSHes into the site's own web directory — already web-user-writable, unlike `/srv/backups`, which a stock Trellis box never provisions or `chown`s, so the backup fails with a permission error there on every site's first run — and streams `wp db export | gzip` straight into a local `database_backup/` directory. No remote temp file is ever written, so there's nothing to clean up on the server either.
+**Prefer [`scripts/backup/db-backup.sh`](../../scripts/backup/db-backup.sh)** (`wp-ops db-backup example.com production`) for a quick manual backup of a remote environment. It SSHes into the site's own web directory — already web-user-writable, unlike `/srv/backups`, which a stock Trellis box never provisions or `chown`s, so the backup fails with a permission error there on every site's first run — dumps into a temp file under `/tmp` without locking tables, and downloads the finished file into a local `database_backup/` directory. The temp file is removed on exit, so there's nothing to clean up on the server either.
 
 ```bash
 wp-ops db-backup example.com production
@@ -171,7 +171,7 @@ ansible-playbook database-pull.yml -e site=example.com -e env=staging
 
 #### Alternative: Direct Shell Script Method
 
-For interactive development work, you can use a direct shell script approach that runs inside the Trellis VM. This method is **simpler and faster** than the Ansible playbook, using SSH pipes to stream the database directly without intermediate files.
+For interactive development work, you can use a direct shell script approach that runs inside the Trellis VM. This method is **simpler and faster** than the Ansible playbook, and needs no Ansible. `db-pull.sh` dumps into a temp file on the server first, so a slow connection does not keep tables locked; the raw steps below stream the dump directly.
 
 **Prefer [`scripts/backup/db-pull.sh`](../../scripts/backup/db-pull.sh)** (`wp-ops db-pull example.com production`) over hand-copying the inline command below — it's this same approach, generalized: it reads the production and development URLs at run time via WP-CLI instead of hardcoding them, backs up the current development database first, prompts for confirmation (`--yes` to skip), and supports multisite via `--multisite`. The raw steps are kept below for reference and for cases where you want to run/adapt them by hand.
 
@@ -184,7 +184,7 @@ wp db export /tmp/dev_backup_\$(date +%Y%m%d_%H%M%S).sql.gz --path=web/wp
 
 echo ''
 echo '=== Pulling production database dump ==='
-ssh -o StrictHostKeyChecking=no web@example.com 'cd /srv/www/example.com/current && wp db export - --path=web/wp' | gzip > /tmp/prod_import.sql.gz
+ssh -o StrictHostKeyChecking=no web@example.com 'cd /srv/www/example.com/current && wp db export - --single-transaction --path=web/wp' | gzip > /tmp/prod_import.sql.gz
 
 echo ''
 echo '=== Importing production database to development ==='
@@ -212,7 +212,7 @@ wp db export /tmp/dev_backup_\$(date +%Y%m%d_%H%M%S).sql.gz --path=web/wp
 
 echo ''
 echo '=== Pulling production database dump ==='
-ssh -o StrictHostKeyChecking=no web@example.com 'cd /srv/www/example.com/current && wp db export - --path=web/wp' | gzip > /tmp/prod_import.sql.gz
+ssh -o StrictHostKeyChecking=no web@example.com 'cd /srv/www/example.com/current && wp db export - --single-transaction --path=web/wp' | gzip > /tmp/prod_import.sql.gz
 
 echo ''
 echo '=== Importing production database to development ==='

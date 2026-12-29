@@ -88,16 +88,20 @@
   - name: Export {{ env }} database
     delegate_to: localhost
     vars:
-      dev_cmd: "wp db export --path=web/wp - | gzip > database_backup/{{ backup_file }}"
+      dev_cmd: "set -o pipefail; wp db export --path=web/wp - | gzip > database_backup/{{ backup_file }}"
     shell: "{{ dev_uses_vm | bool | ternary(dev_vm_shell ~ (dev_cmd | quote), dev_cmd) }}"
     args:
+      executable: /bin/bash
       chdir: "{{ dev_run_dir }}"
     become: no
     when: env is defined and env == "development"
 
+  # --single-transaction: without it mysqldump read-locks every table while it
+  # runs. pipefail: without it a failed export passes as a good (empty) gzip.
   - name: Export {{ env }} database
-    shell: wp db export - | gzip > {{ backup_file }}
+    shell: set -o pipefail; nice -n 10 wp db export - --single-transaction | gzip > {{ backup_file }} || { rm -f {{ backup_file }}; exit 1; }
     args:
+      executable: /bin/bash
       chdir: "{{ project_web_dir }}"
     when: env is defined and env != "development"
 
