@@ -57,7 +57,14 @@ case "$1 $2 ${3:-}" in
     [ "$SIDE" = remote ] && [ "${STUB_EXPORT_FAIL:-0}" = 1 ] && exit 1
     echo "-- Dump completed" ;;
   "db import "*) cat > "$WORK/imported.sql" ;;
-  "db tables "*) echo wp_posts ;;
+  "db query SHOW TABLES"*) printf 'wp_posts\nwp_options\nwp_users\n' ;;
+  "db tables "*)
+    # Loads WordPress: on multisite that fails between the import and the
+    # domain fixup, while wp_site still holds the remote domain.
+    if [ "${STUB_MULTISITE:-0}" = 1 ] && ! grep -q "UPDATE wp_site" "$WORK/calls.log"; then
+      echo "Error: Site 'example.test/' not found." >&2; exit 1
+    fi
+    printf 'wp_posts\nwp_options\nwp_users\n' ;;
 esac
 exit 0
 STUB
@@ -70,6 +77,7 @@ check() {
 }
 called() { grep -qF -- "$1" "$WORK/calls.log"; }
 not_called() { ! called "$1"; }
+output_has() { grep -qF -- "$1" "$WORK/out.log"; }
 output_lacks() { ! grep -qF -- "$1" "$WORK/out.log"; }
 
 run_pull() {
@@ -87,14 +95,19 @@ check "pull: exits 0" test "$RC" -eq 0
 check "pull: no command-not-found" output_lacks "command not found"
 check "pull: dumps without table locks" called "remote wp db export - --single-transaction"
 check "pull: imports the remote dump" grep -qs "dump from remote" "$WORK/imported.sql"
+check "pull: reports the table count" output_has "Imported 3 tables"
 check "pull: created a remote temp file" called "mktemp"
 check "pull: removed the remote temp file" test ! -e "$WORK/remote-tmp"
 check "pull: replaces the home URL" called "vm wp search-replace https://example.com http://example.test"
 check "pull: leaves multisite tables alone" not_called "UPDATE wp_blogs"
 
 # --- multisite pull ---------------------------------------------------------
+export STUB_MULTISITE=1
 run_pull --multisite
+unset STUB_MULTISITE
 check "multisite: exits 0" test "$RC" -eq 0
+check "multisite: reports the table count" output_has "Imported 3 tables"
+check "multisite: no site-not-found error" output_lacks "not found"
 check "multisite: fixes wp_blogs" called "UPDATE wp_blogs SET domain = REPLACE(domain, 'example.com', 'example.test');"
 check "multisite: fixes wp_site" called "UPDATE wp_site SET domain = REPLACE(domain, 'example.com', 'example.test');"
 

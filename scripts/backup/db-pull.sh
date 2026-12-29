@@ -346,7 +346,9 @@ echo \"✓ ${REMOTE_DUMP} (\$(du -h ${REMOTE_DUMP} | cut -f1), verified)\"
 echo ''
 echo '=== Step 4: Importing into development ==='
 gzip -dc ${REMOTE_DUMP} | wp db import - --path=${WP_PATH} >/dev/null
-echo \"✓ Imported \$(wp db tables --all-tables-with-prefix --path=${WP_PATH} | wc -l | tr -d ' ') tables\"
+# Counted with SQL: wp db tables loads WordPress, which on multisite cannot find
+# the site until the domains are fixed further down.
+echo \"✓ Imported \$(wp db query 'SHOW TABLES' --skip-column-names --path=${WP_PATH} | wc -l | tr -d ' ') tables\"
 
 ${SEARCH_REPLACE_STEP}
 ${MULTISITE_STEPS}
