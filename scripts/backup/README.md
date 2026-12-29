@@ -107,14 +107,17 @@ The counterpart of `db-pull`, and the shell replacement for the
    and checks every table is in the export. Tables of subsites with no
    `wp_blogs` row are skipped and listed. The export is kept as
    `database_backup/<site>_push_to_<env>_<date>.sql.gz`.
-4. Imports it on the remote and, in the same SSH session, fixes multisite
+4. Uploads it to a temp file on the remote and compares checksums. A failed or
+   cut-short upload stops here, with the remote untouched. Then imports it and,
+   in the same SSH session, fixes multisite
    domains and runs any extra URL pass (a `siteurl` that isn't `home` plus the
    same suffix, or links in the other scheme), then flushes the cache.
    Foreign-key checks are off for the import, as in a mysqldump file.
 5. Checks the remote `home` URL.
 
-If step 4 or 5 fails, the backup from step 2 is imported straight back, so the
-remote is never left half-pushed.
+If the import or step 5 fails, the backup from step 2 is imported straight back,
+from a copy kept on the server until the end, or from your local file if that
+copy is gone.
 
 Both arguments are required; there is no default environment. A project found
 from the current directory is always confirmed, and without a terminal it

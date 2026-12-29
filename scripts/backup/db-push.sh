@@ -14,8 +14,9 @@
 #   3. Export development with its URLs already rewritten to the remote's
 #      (`wp search-replace --export`), so the remote never serves .test URLs,
 #      not even between import and search-replace. Check every table is there.
-#   4. Import on the remote, fix multisite domains in the same SSH session,
-#      flush the cache.
+#   4. Upload the export to a temp file on the remote and compare checksums.
+#      Only then import it there, fix multisite domains in the same SSH
+#      session, and flush the cache.
 #   5. Check the remote home URL.
 # If step 4 or 5 fails, the backup from step 2 is imported straight back.
 #
@@ -252,9 +253,24 @@ set -eo pipefail
 exec </dev/null
 mkdir -p database_backup
 
-# -n is not used: the import step feeds the dump on stdin.
-rssh() { ssh -o StrictHostKeyChecking=no -o LogLevel=ERROR "web@$REMOTE_HOST" "$@"; }
+# -n is not used: the upload feeds the dump on stdin. ServerAliveInterval keeps
+# the connection open while the remote dumps or imports without any output.
+rssh() { ssh -o StrictHostKeyChecking=no -o LogLevel=ERROR -o ServerAliveInterval=15 "web@$REMOTE_HOST" "$@"; }
 untouched() { echo "✗ $1 — nothing was pushed, $ENVIRONMENT is untouched"; exit 1; }
+
+# Temp files on the remote: the backup (kept until the end, so a restore needs
+# no upload) and the uploaded dump. Removed on every exit.
+BACKUP_TMP=""
+PUSH_TMP=""
+cleanup() {
+    [ -z "$BACKUP_TMP$PUSH_TMP" ] || rssh "rm -f $BACKUP_TMP $PUSH_TMP" </dev/null >/dev/null 2>&1 || true
+}
+trap cleanup EXIT
+remote_tmp() {
+    local path
+    path=$(rssh "mktemp /tmp/wp-ops-$1.XXXXXX" </dev/null) || return 1
+    case "$path" in *[!A-Za-z0-9._/-]*) return 1 ;; /*) printf '%s' "$path" ;; *) return 1 ;; esac
+}
 
 echo '=== Step 1: Reading URLs ==='
 DEV_URL=$(wp option get siteurl --path="$WP_PATH")
@@ -275,8 +291,10 @@ echo "=== Step 2: Backing up the $ENVIRONMENT database ==="
 # Dump into a temp file on the remote first (--single-transaction, no table
 # locks), then send the finished gzip: streaming the dump itself ties its lock
 # time to this connection's speed. Same approach as db-pull.sh.
-rssh "set -o pipefail; cd $REMOTE_PATH && T=\$(mktemp /tmp/wp-ops-dump.XXXXXX) && trap 'rm -f \"\$T\"' EXIT && nice -n 10 wp db export - --single-transaction --path=$WP_PATH | gzip > \"\$T\" && cat \"\$T\"" </dev/null > "$REMOTE_BACKUP" \
+BACKUP_TMP=$(remote_tmp dump) || untouched "Could not create a temp file on $REMOTE_HOST"
+rssh "set -o pipefail; cd $REMOTE_PATH && nice -n 10 wp db export - --single-transaction --path=$WP_PATH | gzip > $BACKUP_TMP" </dev/null \
     || untouched "Backing up the $ENVIRONMENT database failed"
+rssh "cat $BACKUP_TMP" </dev/null > "$REMOTE_BACKUP" || untouched "Downloading the $ENVIRONMENT backup failed"
 gzip -t "$REMOTE_BACKUP" || untouched "Backup is not valid gzip"
 gzip -dc "$REMOTE_BACKUP" | tail -n 3 | grep -q -- '-- Dump completed' || untouched "Backup is incomplete (no Dump completed footer)"
 echo "✓ $REMOTE_BACKUP ($(du -h "$REMOTE_BACKUP" | cut -f1), verified)"
@@ -349,13 +367,30 @@ if gzip -dc "$PUSH_DUMP" | grep -qF "$OTHER"; then
 fi
 
 echo ''
-echo "=== Step 4: Importing on $ENVIRONMENT ==="
-# Put the backup from step 2 back. A mysqldump file disables foreign-key
-# checks itself, so it imports cleanly over a half-pushed database.
+echo "=== Step 4: Uploading, then importing on $ENVIRONMENT ==="
+# Upload the whole file before touching the database. Importing straight from
+# the upload kept the site half-pushed for as long as this connection took.
+PUSH_TMP=$(remote_tmp push) || untouched "Could not create a temp file on $REMOTE_HOST"
+rssh "cat > $PUSH_TMP" < "$PUSH_DUMP" || untouched "Uploading the dump failed"
+SUM_REMOTE=$(rssh "cksum < $PUSH_TMP" </dev/null) || untouched "Could not check the uploaded dump"
+[ "$SUM_REMOTE" = "$(cksum < "$PUSH_DUMP")" ] || untouched "The uploaded dump does not match the local file"
+echo '✓ Uploaded and verified'
+
+# If the connection drops, the import keeps running on the server. Both the
+# import and a restore hold this lock, so a restore waits for the import to end
+# instead of writing to the same tables at the same time.
+LOCK="exec 9>>$PUSH_TMP && flock -w 900 9"
+
+# Put the backup from step 2 back, from the copy still on the server or else
+# from the local file. A mysqldump file disables foreign-key checks itself, so
+# it imports cleanly over a half-pushed database.
+restore_from() {
+    rssh "set -o pipefail; $LOCK && cd $REMOTE_PATH && $1 | wp db import - --path=$WP_PATH >/dev/null && (wp cache flush --path=$WP_PATH >/dev/null || true)"
+}
 restore() {
     echo "✗ $1"
     echo "  Restoring the $ENVIRONMENT backup taken in step 2..."
-    if rssh "set -o pipefail; cd $REMOTE_PATH && gzip -dc | wp db import - --path=$WP_PATH >/dev/null && (wp cache flush --path=$WP_PATH >/dev/null || true)" < "$REMOTE_BACKUP"; then
+    if restore_from "gzip -t $BACKUP_TMP && gzip -dc $BACKUP_TMP" </dev/null || restore_from "gzip -dc" < "$REMOTE_BACKUP"; then
         echo "✓ $ENVIRONMENT is back to its state before the push."
     else
         echo "✗ The restore failed too. Restore by hand from the site directory on your machine:"
@@ -369,7 +404,7 @@ restore() {
 # The export, unlike a mysqldump file, does not switch off foreign-key checks,
 # so a DROP TABLE on a table another one references fails halfway through
 # (wp_slim_stats on demo.imagewize.com). Switch them off for the import session.
-if ! rssh "set -o pipefail; cd $REMOTE_PATH && { echo 'SET FOREIGN_KEY_CHECKS=0;'; gzip -dc; } | wp db import - --path=$WP_PATH >/dev/null $AFTER && (wp cache flush --path=$WP_PATH >/dev/null || true)" < "$PUSH_DUMP"; then
+if ! rssh "set -o pipefail; $LOCK && cd $REMOTE_PATH && { echo 'SET FOREIGN_KEY_CHECKS=0;'; gzip -dc $PUSH_TMP; } | wp db import - --path=$WP_PATH >/dev/null $AFTER && (wp cache flush --path=$WP_PATH >/dev/null || true)" </dev/null; then
     restore "The import or a follow-up step failed on $ENVIRONMENT."
 fi
 echo '✓ Imported'

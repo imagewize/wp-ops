@@ -9,7 +9,8 @@
 #
 # Regression coverage: the pre-push backup once streamed `wp db export -`
 # through SSH without --single-transaction, so a slow link kept the live
-# site's tables locked for as long as the download took.
+# site's tables locked for as long as the download took. The import once read
+# the upload directly, so a slow or dropped link left the site half-pushed.
 
 set -u
 
@@ -17,7 +18,7 @@ REPO="$(cd "$(dirname "$0")/../.." && pwd)"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
-mkdir -p "$WORK/bin" "$WORK/vm" "$WORK/remote" "$WORK/trellis"
+mkdir -p "$WORK/bin" "$WORK/vm" "$WORK/remote" "$WORK/remote-tmp" "$WORK/trellis"
 : > "$WORK/trellis/ansible.cfg"
 export WORK
 
@@ -34,15 +35,28 @@ STUB
 cat > "$WORK/bin/ssh" <<'STUB'
 #!/bin/bash
 for last in "$@"; do :; done
+echo "ssh: $last" >> "$WORK/calls.log"
+# A connection that drops during the upload: the remote gets a cut-short file.
+if [ "${STUB_UPLOAD_CUT:-0}" = 1 ]; then
+  case "$last" in *"cat > "*) head -c 10 | SIDE=remote /bin/bash -c "$last"; exit 0 ;; esac
+fi
 SIDE=remote exec /bin/bash -c "${last//\/srv\/www\/example.com\/current/$WORK/remote}"
 STUB
 
-# Stub mktemp: a known path, so the test can check it was cleaned up.
+# Stub flock: not on macOS. The real one is on every Trellis (Ubuntu) server.
+cat > "$WORK/bin/flock" <<'STUB'
+#!/bin/bash
+echo "$SIDE flock $*" >> "$WORK/calls.log"
+STUB
+
+# Stub mktemp: a known directory, so the test can check it was cleaned up.
 cat > "$WORK/bin/mktemp" <<'STUB'
 #!/bin/bash
 echo "$SIDE mktemp" >> "$WORK/calls.log"
-: > "$WORK/remote-tmp"
-echo "$WORK/remote-tmp"
+for last in "$@"; do :; done
+f="$WORK/remote-tmp/$(basename "$last" .XXXXXX)"
+: > "$f"
+echo "$f"
 STUB
 
 cat > "$WORK/bin/wp" <<'STUB'
@@ -65,7 +79,10 @@ case "$1 $2 ${3:-}" in
     cat > "$WORK/import.tmp"
     cat "$WORK/import.tmp" >> "$WORK/imported.sql"
     # Only the push itself fails; the restore that follows has to work.
-    [ "${STUB_IMPORT_FAIL:-0}" = 1 ] && grep -q "pushed dump" "$WORK/import.tmp" && exit 1 ;;
+    if [ "${STUB_IMPORT_FAIL:-0}" = 1 ] && grep -q "pushed dump" "$WORK/import.tmp"; then
+      [ "${STUB_LOSE_BACKUP:-0}" = 1 ] && rm -f "$WORK"/remote-tmp/wp-ops-dump*
+      exit 1
+    fi ;;
 esac
 exit 0
 STUB
@@ -78,11 +95,21 @@ check() {
 }
 called() { grep -qF -- "$1" "$WORK/calls.log"; }
 output_has() { grep -qF -- "$1" "$WORK/out.log"; }
+not_called() { ! called "$1"; }
+no_remote_temp() { [ -z "$(ls -A "$WORK/remote-tmp")" ]; }
+# The upload has to be finished before the import starts.
+upload_before_import() {
+  local up imp
+  up=$(grep -nF 'cat > ' "$WORK/calls.log" | head -1 | cut -d: -f1)
+  imp=$(grep -nF 'remote wp db import' "$WORK/calls.log" | head -1 | cut -d: -f1)
+  [ -n "$up" ] && [ -n "$imp" ] && [ "$up" -lt "$imp" ]
+}
 imported() { grep -qsF -- "$1" "$WORK/imported.sql"; }
 
 run_push() {
   : > "$WORK/calls.log"
   rm -rf "$WORK/imported.sql" "$WORK/remote-tmp" "$WORK/vm/database_backup"
+  mkdir -p "$WORK/remote-tmp"
   PATH="$WORK/bin:$PATH" TRELLIS_DIR="$WORK/trellis" \
     /bin/bash "$REPO/scripts/backup/db-push.sh" example.com production --yes \
     > "$WORK/out.log" 2>&1 < /dev/null
@@ -96,7 +123,8 @@ run_push
 check "push: exits 0" test "$RC" -eq 0
 check "push: backs up without table locks" called "remote wp db export - --single-transaction"
 check "push: backup goes to a temp file on the server first" called "remote mktemp"
-check "push: removed the remote temp file" test ! -e "$WORK/remote-tmp"
+check "push: uploads the whole dump before importing" upload_before_import
+check "push: removed the remote temp files" no_remote_temp
 check "push: keeps the finished backup locally" backup_has "backup from remote"
 check "push: imports the development dump" imported "pushed dump"
 
@@ -108,8 +136,17 @@ for mode in FAIL CUT; do
   check "backup $mode: exits non-zero" test "$RC" -ne 0
   check "backup $mode: says nothing was pushed" output_has "nothing was pushed"
   check "backup $mode: remote database untouched" test ! -e "$WORK/imported.sql"
-  check "backup $mode: removed the remote temp file" test ! -e "$WORK/remote-tmp"
+  check "backup $mode: removed the remote temp files" no_remote_temp
 done
+
+# --- upload cut short: nothing may be imported ------------------------------
+export STUB_UPLOAD_CUT=1
+run_push
+unset STUB_UPLOAD_CUT
+check "upload cut: exits non-zero" test "$RC" -ne 0
+check "upload cut: says nothing was pushed" output_has "nothing was pushed"
+check "upload cut: remote database untouched" test ! -e "$WORK/imported.sql"
+check "upload cut: removed the remote temp files" no_remote_temp
 
 # --- failed import: the backup is put back ----------------------------------
 export STUB_IMPORT_FAIL=1
@@ -117,6 +154,14 @@ run_push
 check "import failure: exits non-zero" test "$RC" -ne 0
 check "import failure: restores the backup" imported "backup from remote"
 check "import failure: reports the restore" output_has "back to its state before the push"
+check "import failure: restores from the copy on the server" not_called "gzip -dc | wp db import"
+check "import failure: removed the remote temp files" no_remote_temp
+
+# --- failed import, server copy gone: restore from the local backup ----------
+export STUB_LOSE_BACKUP=1
+run_push
+check "lost server copy: restores the local backup" imported "backup from remote"
+check "lost server copy: reports the restore" output_has "back to its state before the push"
 
 echo
 if [ "$FAILS" -ne 0 ]; then
