@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.52.3] - 2026-12-29
+
+### Fixed
+
+- **`db-pull --multisite` no longer reports a good import as `Imported 0 tables`.** The count used `wp db tables`, which loads WordPress, and right after the import the network tables still hold the remote domain, so it printed `Site '…' not found` and counted nothing. It now counts with `SHOW TABLES`. Only the message was wrong; the import itself was fine.
+
 ## [5.52.2] - 2026-12-29
 
 ### Fixed
