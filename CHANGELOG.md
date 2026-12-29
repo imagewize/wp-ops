@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.52.4] - 2026-12-29
+
+A check of every backup path for the problems behind 5.51.1, 5.52.2 and 5.52.3.
+
+### Fixed
+
+- **`db-push` uploads the whole dump before it touches the remote database.** The import used to read straight from the upload, so on a slow link the live site stayed half-pushed for as long as the upload took, and a dropped connection cut the import short. The dump now goes to a temp file on the server first and is imported only when its checksum matches; otherwise nothing is pushed. If the import fails, the backup is restored from a copy kept on the server, without another upload, or from the local file if that copy is gone. A lock keeps a restore from running while an import is still busy.
+- **The `database-backup`, `database-pull` and `database-push` playbooks no longer lock the live site's tables while they dump**, and they stop when an export fails. They ran `wp db export` without `--single-transaction`, and without `pipefail` a failed export passed as a good backup; `database-push` then went on to import over the live site.
+- **`site-backup.sh`** also dumps with `--single-transaction`.
+- **`remote-ttfb-ua.sh`** quotes URLs for the remote shell, so a URL with `&` or `?` works.
+
+### Changed
+
+- **CI runs ShellCheck** on every shell script (errors, plus the suspicious-quote checks). It reports the bug behind #318, which `bash -n` accepts.
+- **CI also runs the MCP server tests and new offline tests** for `db-backup`, `wp-db-backup`, `site-backup`, `remote-ttfb-ua` and the three database playbooks. The contributor guides list which tests cover what.
+- The MCP `db_backup` description and the backup READMEs no longer say that remote dumps are streamed over SSH. Manual examples use `--single-transaction`.
+
 ## [5.52.3] - 2026-12-29
 
 ### Fixed
