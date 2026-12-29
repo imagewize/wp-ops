@@ -22,6 +22,8 @@ A check of every backup path for the problems behind 5.51.1, 5.52.2 and 5.52.3.
 
 - **CI runs ShellCheck** on every shell script (errors, plus the suspicious-quote checks). It reports the bug behind #318, which `bash -n` accepts.
 - **CI also runs the MCP server tests and new offline tests** for `db-backup`, `wp-db-backup`, `site-backup`, `remote-ttfb-ua` and the three database playbooks. The contributor guides list which tests cover what.
+- **Pull requests test on bash 3.2 built on Linux** instead of waiting 5 to 15 minutes for a macOS runner. The macOS run stays, after each merge to `main`.
+- `db-pull` and `db-push` say plainly that they failed, and stop on any bash 3.2. Standard 3.2, unlike Apple's, ignored the failure and went on to print "complete".
 - The MCP `db_backup` description and the backup READMEs no longer say that remote dumps are streamed over SSH. Manual examples use `--single-transaction`.
 
 ## [5.52.3] - 2026-12-29
