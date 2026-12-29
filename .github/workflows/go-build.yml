@@ -120,6 +120,58 @@ jobs:
           done < <(git ls-files 'tests/**/*.sh')
           exit $fail
 
+  shellcheck:
+    # `bash -n` accepts a script whose quoting is wrong but still parses. 5.51.1
+    # shipped a db-pull.sh with unescaped quotes inside a double-quoted string,
+    # which broke every pull (#318); ShellCheck reports that as an error.
+    # Errors only, plus the two suspicious-quote checks (SC1078, SC1079).
+    # ShellCheck is preinstalled on GitHub's Ubuntu runners.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: ShellCheck
+        run: |
+          shellcheck --version
+          git ls-files -z '*.sh' | xargs -0 shellcheck -S error
+          git ls-files -z '*.sh' | xargs -0 shellcheck -i SC1078,SC1079
+
+  playbook-tests:
+    # Runs the database playbooks for real, on a local connection with a stub
+    # wp. REQUIRE_ANSIBLE turns the test's "ansible missing, skipped" into a
+    # failure, so this job can never pass without testing anything.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install ansible-core
+        run: command -v ansible-playbook || pipx install ansible-core
+
+      - name: Database playbooks
+        env:
+          REQUIRE_ANSIBLE: '1'
+        run: /bin/bash tests/ansible/database-playbooks-test.sh
+
+  mcp-tests:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mcp-server
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - run: npm ci
+
+      - name: Type check
+        run: npx tsc --noEmit
+
+      - name: Test
+        run: npm test
+
   php-tests:
     # The PHP payloads under scripts/ (e.g. scripts/hosting/ftp-db-dump.php)
     # run on locked-down shared hosts, so they stay dependency-free — and so
