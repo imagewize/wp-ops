@@ -26,8 +26,9 @@ The reason to use this server. These tools know your sites: they read the site r
   as `db_push`.)
 - **`db_backup`** — runs `wp db export` against a registered site/environment, gzips the
   result, and saves it locally to `~/wp-ops-backups/<site>/<env>/` (override with
-  `WP_OPS_BACKUP_DIR`). For remote environments the export streams over SSH stdout, so
-  again nothing is written to disk on the remote host. Requires `wp` (WP-CLI) on the
+  `WP_OPS_BACKUP_DIR`). For remote environments the server dumps into a temp file
+  under `/tmp` (`--single-transaction`, so no table locks), and only the finished file is
+  downloaded. The temp file is removed afterwards. Requires `wp` (WP-CLI) on the
   machine running the export — locally that's your host; remotely it's already on any
   Trellis server.
 - **`publish_post`** — publishes or updates a WordPress blog post from a local HTML draft carrying the
