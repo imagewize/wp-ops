@@ -99,7 +99,7 @@ cd "$SITE_PATH/current" || {
 # 1. Database backup using WP-CLI
 log "Backing up database..."
 TEMP_SQL="/tmp/db_$DATE.sql"
-if wp db export "$TEMP_SQL" --add-drop-table --quiet; then
+if wp db export "$TEMP_SQL" --add-drop-table --single-transaction --quiet; then
     tar -czf "$BACKUP_DIR/database/db_$DATE.sql.tar.gz" -C /tmp "db_$DATE.sql"
     rm "$TEMP_SQL"
     log "Database backup completed: db_$DATE.sql.tar.gz"
