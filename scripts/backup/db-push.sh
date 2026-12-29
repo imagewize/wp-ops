@@ -272,7 +272,11 @@ echo "  multisite:   $MULTISITE"
 
 echo ''
 echo "=== Step 2: Backing up the $ENVIRONMENT database ==="
-rssh "set -o pipefail; cd $REMOTE_PATH && wp db export - --path=$WP_PATH | gzip" </dev/null > "$REMOTE_BACKUP"
+# Dump into a temp file on the remote first (--single-transaction, no table
+# locks), then send the finished gzip: streaming the dump itself ties its lock
+# time to this connection's speed. Same approach as db-pull.sh.
+rssh "set -o pipefail; cd $REMOTE_PATH && T=\$(mktemp /tmp/wp-ops-dump.XXXXXX) && trap 'rm -f \"\$T\"' EXIT && nice -n 10 wp db export - --single-transaction --path=$WP_PATH | gzip > \"\$T\" && cat \"\$T\"" </dev/null > "$REMOTE_BACKUP" \
+    || untouched "Backing up the $ENVIRONMENT database failed"
 gzip -t "$REMOTE_BACKUP" || untouched "Backup is not valid gzip"
 gzip -dc "$REMOTE_BACKUP" | tail -n 3 | grep -q -- '-- Dump completed' || untouched "Backup is incomplete (no Dump completed footer)"
 echo "✓ $REMOTE_BACKUP ($(du -h "$REMOTE_BACKUP" | cut -f1), verified)"

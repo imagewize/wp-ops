@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.52.3] - 2026-12-29
+
+### Fixed
+
+- **`db-pull --multisite` no longer reports a good import as `Imported 0 tables`.** The count used `wp db tables`, which loads WordPress, and right after the import the network tables still hold the remote domain, so it printed `Site '…' not found` and counted nothing. It now counts with `SHOW TABLES`. Only the message was wrong; the import itself was fine.
+- **`db-push` no longer holds table locks on the live site while it downloads its safety backup.** 5.51.1 fixed this for `db-backup` and `db-pull`, but the backup `db-push` takes before importing still streamed `wp db export -` through SSH without `--single-transaction`. It now dumps into a `mktemp` file on the server (`nice`d, `--single-transaction`, gzipped there), downloads only the finished file, and removes the temp file on exit. If that backup fails, the script now says nothing was pushed instead of stopping without a message. `tests/shell/db-push-test.sh` covers this offline.
+
 ## [5.52.2] - 2026-12-29
 
 ### Fixed
