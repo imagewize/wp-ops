@@ -90,8 +90,8 @@ export function createServer(): McpServer {
   server.tool(
     "db_backup",
     "Export and gzip the WordPress database for a configured site/environment. Local sites are exported " +
-      "directly via `wp db export`; remote sites stream the export over SSH stdout, so nothing is ever " +
-      "written to disk on the remote host. Saves to a local backups directory " +
+      "directly via `wp db export`; remote sites dump into a temp file on the server without table locks, " +
+      "then only the finished file is downloaded and the temp file removed. Saves to a local backups directory " +
       "(default ~/wp-ops-backups/<site>/<env>/, override with WP_OPS_BACKUP_DIR).",
     {
       site: siteSchema.describe('Site key from the wp-ops site registry (config/sites.json)'),

@@ -42,7 +42,8 @@ OUT_FILE="${OUT_DIR}/remote-ttfb-ua-${DATE}.txt"
 
 mkdir -p "${OUT_DIR}"
 
-ssh "${SSH_HOST}" "bash -s -- ${urls[@]}" <<'SH' > "${OUT_FILE}"
+# Quoted for the remote shell: an unquoted & or ? in a URL breaks the command.
+ssh "${SSH_HOST}" "bash -s --$(printf ' %q' "${urls[@]}")" <<'SH' > "${OUT_FILE}"
 set -euo pipefail
 
 urls=("$@")

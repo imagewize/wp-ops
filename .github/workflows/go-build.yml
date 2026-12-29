@@ -88,37 +88,137 @@ jobs:
           go test .
           go vet ./...
 
-  bash32-syntax:
+  bash32:
     # wp-ops runs shipped scripts with /bin/bash, which on macOS is bash 3.2.
     # The build job's TestShellScriptsParseWithSystemBash runs on Ubuntu, where
     # /bin/bash is bash 5 and accepts syntax 3.2 rejects. 5.45.1 shipped a
     # db-pull.sh with `case ... ;;` inside a heredoc inside $( ) that parsed
-    # on bash 5 and failed for every macOS user. This job checks every tracked
-    # .sh with the real 3.2 parser. Syntax only: a bash-4 feature that parses
-    # on 3.2 but fails at runtime (${var,,}, mapfile) still gets through.
+    # on bash 5 and failed for every macOS user.
+    #
+    # The bash version is what matters, not the OS, so this builds 3.2.57 on
+    # Linux: macOS runners are scarce, and pull requests waited 5 to 15 minutes
+    # for a 10-second job. macos-after-merge covers what does differ on a Mac.
+    # Pinned: a newer image brings a newer compiler, which can break the build.
+    runs-on: ubuntu-24.04
+    env:
+      BASH_SHA256: 3fa9daf85ebf35068f090ce51283ddeeb3c75eb5bc70b1a4a7cb05868bfe06a4
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Cache bash 3.2.57
+        id: bash32
+        uses: actions/cache@v4
+        with:
+          path: ~/bash32
+          key: bash-3.2.57-${{ runner.os }}-${{ runner.arch }}-v1
+
+      - name: Build bash 3.2.57
+        if: steps.bash32.outputs.cache-hit != 'true'
+        run: |
+          # The parser shipped in the tarball is older than its source, so make
+          # regenerates it and needs yacc.
+          command -v yacc || { sudo apt-get update && sudo apt-get install -y bison; }
+          cd "$RUNNER_TEMP"
+          curl -sSfL --retry 3 -o bash.tar.gz https://ftp.gnu.org/gnu/bash/bash-3.2.57.tar.gz
+          echo "$BASH_SHA256  bash.tar.gz" | sha256sum -c -
+          tar xzf bash.tar.gz
+          cd bash-3.2.57
+          # In CC, not CFLAGS: the build helpers ignore CFLAGS, and this is
+          # pre-C99 code that newer compilers reject by default.
+          ./configure --without-bash-malloc CC='gcc -std=gnu89' CFLAGS='-O1 -w' > /dev/null
+          make -j2 > make.log 2>&1 || { tail -50 make.log; exit 1; }
+          mkdir -p ~/bash32 && cp bash ~/bash32/bash
+
+      - name: Shell scripts parse and tests pass under bash 3.2
+        run: |
+          cat > "$RUNNER_TEMP/bash32.sh" <<'EOF'
+          /bin/bash --version | head -1
+          /bin/bash --version | grep -q 'version 3\.2\.' || { echo "::error::/bin/bash is not 3.2"; exit 1; }
+          fail=0
+          for f in $(git ls-files '*.sh'); do
+            /bin/bash -n "$f" || { echo "::error file=$f::does not parse under bash 3.2"; fail=1; }
+          done
+          for f in $(git ls-files 'tests/shell/*.sh'); do
+            echo "== $f"
+            /bin/bash "$f" || { echo "::error file=$f::failed under bash 3.2"; fail=1; }
+          done
+          exit $fail
+          EOF
+          # The scripts and test stubs name /bin/bash, so 3.2 is mounted over it,
+          # in a private mount namespace: only this process tree sees it.
+          sudo unshare --mount /bin/sh -c "mount --bind $HOME/bash32/bash $(readlink -f /bin/bash) && exec setpriv --reuid=$(id -u) --regid=$(id -g) --init-groups env HOME=$HOME /bin/sh $RUNNER_TEMP/bash32.sh"
+
+  macos-after-merge:
+    # Apple's own bash 3.2 and the BSD versions of sed, date, find and stat.
+    # Only after a merge, so nobody waits for a macOS runner on a pull request.
+    if: github.event_name == 'push'
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v7
 
-      - name: Shell scripts parse under macOS /bin/bash (3.2)
+      - name: Shell scripts parse and tests pass on macOS
         run: |
           /bin/bash --version | head -1
           fail=0
-          count=0
           while IFS= read -r f; do
-            count=$((count + 1))
             /bin/bash -n "$f" || { echo "::error file=$f::does not parse under /bin/bash 3.2"; fail=1; }
           done < <(git ls-files '*.sh')
-          echo "Checked $count scripts"
+          while IFS= read -r f; do
+            /bin/bash "$f" || { echo "::error file=$f::failed on macOS"; fail=1; }
+          done < <(git ls-files 'tests/shell/*.sh')
           exit $fail
 
-      - name: Shell tests run under macOS /bin/bash (3.2)
+  shellcheck:
+    # `bash -n` accepts a script whose quoting is wrong but still parses. 5.51.1
+    # shipped a db-pull.sh with unescaped quotes inside a double-quoted string,
+    # which broke every pull (#318); ShellCheck reports that as an error.
+    # Errors only, plus the two suspicious-quote checks (SC1078, SC1079).
+    # ShellCheck is preinstalled on GitHub's Ubuntu runners.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: ShellCheck
         run: |
-          fail=0
-          while IFS= read -r f; do
-            /bin/bash "$f" || fail=1
-          done < <(git ls-files 'tests/**/*.sh')
-          exit $fail
+          shellcheck --version
+          git ls-files -z '*.sh' | xargs -0 shellcheck -S error
+          git ls-files -z '*.sh' | xargs -0 shellcheck -i SC1078,SC1079
+
+  playbook-tests:
+    # Runs the database playbooks for real, on a local connection with a stub
+    # wp. REQUIRE_ANSIBLE turns the test's "ansible missing, skipped" into a
+    # failure, so this job can never pass without testing anything.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install ansible-core
+        run: command -v ansible-playbook || pipx install ansible-core
+
+      - name: Database playbooks
+        env:
+          REQUIRE_ANSIBLE: '1'
+        run: /bin/bash tests/ansible/database-playbooks-test.sh
+
+  mcp-tests:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mcp-server
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - run: npm ci
+
+      - name: Type check
+        run: npx tsc --noEmit
+
+      - name: Test
+        run: npm test
 
   php-tests:
     # The PHP payloads under scripts/ (e.g. scripts/hosting/ftp-db-dump.php)
